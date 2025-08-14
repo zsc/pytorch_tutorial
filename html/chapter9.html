@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第九章：高级主题与前沿技术</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">PyTorch Compile/JIT 高级教程：自动驾驶与具身智能应用</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第一章：PyTorch 编译技术栈概览</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第二章：torch.compile 深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第三章：TorchScript 与图模式编程</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第四章：图断裂与重编译策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第五章：自定义算子与内核优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第六章：模型量化与混合精度</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第七章：部署与运行时优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第八章：性能分析与调试</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第九章：高级主题与前沿技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第十章：综合项目实战</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="_1">第九章：高级主题与前沿技术</h1>
+<h2 id="_2">章节大纲</h2>
+<h3 id="91">9.1 分布式推理与模型并行</h3>
+<ul>
+<li>模型并行的编译优化</li>
+<li>Pipeline 并行与微批处理</li>
+<li>张量并行的自动分片</li>
+<li>分布式推理的通信优化</li>
+</ul>
+<h3 id="92">9.2 动态批处理与序列并行</h3>
+<ul>
+<li>动态批处理的编译挑战</li>
+<li>Continuous Batching 技术</li>
+<li>序列并行的内存优化</li>
+<li>PagedAttention 与 vLLM 集成</li>
+</ul>
+<h3 id="93">9.3 硬件加速器适配</h3>
+<ul>
+<li>NPU/TPU 的编译后端</li>
+<li>自定义 ASIC 的图映射</li>
+<li>异构计算的调度策略</li>
+<li>硬件感知的图优化</li>
+</ul>
+<h3 id="94">9.4 编译器技术的未来发展</h3>
+<ul>
+<li>AI 编译器的发展趋势</li>
+<li>自适应编译与在线学习</li>
+<li>跨框架的统一 IR</li>
+<li>量子计算的编译挑战</li>
+</ul>
+<hr />
+<h2 id="_3">开篇</h2>
+<p>在前面的章节中，我们深入探讨了 PyTorch 编译技术的核心概念和实践方法。本章将聚焦于高级主题和前沿技术，这些内容代表了当前深度学习编译器领域的最新进展和未来方向。在自动驾驶和具身智能系统中，这些技术正在推动着更大规模、更高效率的模型部署成为可能。</p>
+<p>随着模型规模的指数级增长和硬件架构的多样化发展，传统的单机单卡推理已经无法满足需求。分布式推理、动态批处理、异构硬件适配等技术成为了必然选择。同时，编译器技术本身也在经历深刻的变革，从静态优化走向动态自适应，从单一框架走向跨平台统一。</p>
+<p>本章的学习目标：</p>
+<ol>
+<li>掌握大规模模型的分布式推理技术和编译优化方法</li>
+<li>理解动态批处理和序列并行的实现原理与优化策略</li>
+<li>学习不同硬件加速器的适配方法和编译后端设计</li>
+<li>了解编译器技术的最新研究进展和未来发展趋势</li>
+</ol>
+<p>这些高级技术虽然复杂，但在实际生产环境中却至关重要。让我们开始这段探索之旅。</p>
+<hr />
+<h2 id="91_1">9.1 分布式推理与模型并行</h2>
+<h3 id="911">9.1.1 模型并行的编译优化</h3>
+<p>在自动驾驶的多模态大模型和具身智能的决策网络中，模型参数量往往超过单个 GPU 的内存容量。以 Tesla FSD 的视觉 Transformer 为例，其参数量可达数十亿，单卡 A100 的 80GB 显存难以容纳完整模型及其激活值。模型并行成为必然选择，但如何在编译阶段优化分布式执行图是一个关键挑战。</p>
+<p>模型并行的核心思想是将神经网络的不同部分分配到不同的计算设备上。与数据并行不同，模型并行不是复制整个模型，而是将模型的参数和计算进行切分。这种方式特别适合参数量巨大但批次较小的推理场景，正如自动驾驶系统中的实时感知任务。</p>
+<p><strong>张量模型并行（Tensor Model Parallelism）</strong></p>
+<p>张量并行是一种细粒度的并行方式，它将单个算子的计算分布到多个设备上。这种方法的关键在于找到算子内部的可并行维度，并设计高效的通信模式。</p>
+<p>对于最常见的线性层 Y = XW + b，我们有两种主要的切分策略：</p>
+<ol>
+<li><strong>列并行（Column Parallel）</strong>：按输出维度切分</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>设备 0: W_0 = W[:, :k/2]  →  Y_0 = XW_0
+设备 1: W_1 = W[:, k/2:]  →  Y_1 = XW_1
+最终结果: Y = concat([Y_0, Y_1], dim=1)
+</code></pre></div>
+
+<p>这种切分方式的优势在于前向传播不需要通信，每个设备独立计算自己的输出部分。但在反向传播时需要 AllReduce 来同步梯度。</p>
+<ol start="2">
+<li><strong>行并行（Row Parallel）</strong>：按输入维度切分</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>设备 0: W_0 = W[:d/2, :]  →  需要 X[:, :d/2]
+设备 1: W_1 = W[d/2:, :]  →  需要 X[:, d/2:]
+最终结果: Y = Y_0 + Y_1 (需要 AllReduce)
+</code></pre></div>
+
+<p>行并行需要在前向传播时进行 AllReduce，但反向传播时各设备可以独立计算梯度。</p>
+<p>编译器在选择并行策略时需要考虑多个因素：通信带宽、计算密度、内存占用等。现代编译器通过成本模型自动选择最优策略：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 编译时的图转换示例</span>
+<span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;tensor_parallel&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">})</span>
+<span class="k">def</span> <span class="nf">parallel_linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">weight</span><span class="p">):</span>
+    <span class="c1"># 编译器自动分析并选择最优切分策略</span>
+    <span class="c1"># 考虑因素：</span>
+    <span class="c1"># 1. 通信/计算比</span>
+    <span class="c1"># 2. 内存带宽利用率</span>
+    <span class="c1"># 3. 设备间通信拓扑</span>
+    <span class="k">return</span> <span class="n">F</span><span class="o">.</span><span class="n">linear</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">weight</span><span class="p">)</span>
+</code></pre></div>
+
+<p>对于注意力机制，张量并行更加复杂。自注意力的计算涉及 Q、K、V 三个投影和最终的输出投影，编译器需要协调这些操作的并行策略：</p>
+<div class="codehilite"><pre><span></span><code>注意力头并行切分：
+设备 0: 处理前 H/2 个注意力头
+设备 1: 处理后 H/2 个注意力头
+
+Q_0 = X @ W_q_0  (heads 0 to H/2-1)
+K_0 = X @ W_k_0
+V_0 = X @ W_v_0
+Attn_0 = softmax(Q_0 @ K_0.T) @ V_0
+
+最终需要 AllGather 来合并所有头的输出
+</code></pre></div>
+
+<p><strong>流水线并行（Pipeline Parallelism）</strong></p>
+<p>流水线并行将模型按层切分到不同设备，形成计算流水线。这种方法特别适合深度网络，如自动驾驶中的多层感知网络。编译器需要解决的核心问题包括：</p>
+<ol>
+<li><strong>自动阶段划分</strong>：基于计算量和内存占用平衡各阶段</li>
+</ol>
+<p>理想的划分应该使每个阶段的计算时间大致相等，同时考虑内存约束。编译器通过分析每层的 FLOPs 和参数量来决定划分点：</p>
+<div class="codehilite"><pre><span></span><code>阶段划分算法：
+total_flops = sum(layer_flops)
+target_flops_per_stage = total_flops / num_devices
+
+current_stage_flops = 0
+for layer in model.layers:
+    current_stage_flops += layer.flops
+    if current_stage_flops &gt;= target_flops_per_stage:
+        # 在此处划分阶段
+        create_stage_boundary()
+        current_stage_flops = 0
+</code></pre></div>
+
+<ol start="2">
+<li><strong>微批调度</strong>：优化 1F1B（一次前向一次反向）调度策略</li>
+</ol>
+<p>微批处理将一个批次分成多个小批次，通过流水线并行处理。1F1B 调度策略在稳定状态下保持一个前向传播立即跟随一个反向传播，最小化激活值的生命周期：</p>
+<div class="codehilite"><pre><span></span><code>阶段 0 (GPU0): Layers[0:4]   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                              ↓
+阶段 1 (GPU1): Layers[4:8]   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                              ↓
+阶段 2 (GPU2): Layers[8:12]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+微批调度时序图：
+GPU0: F0 F1 F2 F3 B3 B2 B1 B0
+GPU1:    F0 F1 F2 F3 B3 B2 B1 B0
+GPU2:       F0 F1 F2 F3 B3 B2 B1 B0
+
+其中 F 表示前向，B 表示反向，数字表示微批次编号
+</code></pre></div>
+
+<p>这种调度方式的优势在于减少了"气泡"（idle time），提高了设备利用率。编译器需要计算最优的微批次数量：</p>
+<p><code>最优微批次数 = min(
+       内存允许的最大值,
+       4 * 流水线阶段数  # 经验值
+   )</code></p>
+<ol start="3">
+<li><strong>激活重计算</strong>：在内存和计算之间权衡</li>
+</ol>
+<p>流水线并行中，每个阶段需要保存激活值直到反向传播。对于深度网络，这会消耗大量内存。选择性激活重计算可以减少内存占用：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">PipelineStage</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="c1"># 编译器自动插入检查点</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_checkpoint</span><span class="p">:</span>
+            <span class="c1"># 只保存输入，中间激活值在反向时重算</span>
+            <span class="k">return</span> <span class="n">checkpoint</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">layers</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">layers</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="912">9.1.2 编译时的通信优化</h3>
+<p>分布式推理的性能瓶颈往往在于设备间通信。在自动驾驶场景中，多个摄像头的数据需要在不同 GPU 间同步和融合，通信延迟直接影响系统的实时性。现代编译器通过多种策略来优化通信开销。</p>
+<p><strong>通信与计算重叠</strong></p>
+<p>编译器的核心优化思想是将通信操作与计算操作并行执行，隐藏通信延迟。这需要仔细分析数据依赖关系，找出可以提前启动的通信操作：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 编译器生成的优化代码模式</span>
+<span class="k">def</span> <span class="nf">optimized_forward</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">layer1</span><span class="p">,</span> <span class="n">layer2</span><span class="p">):</span>
+    <span class="c1"># 分析数据流，识别可以异步的通信</span>
+    <span class="c1"># 异步启动通信</span>
+    <span class="n">handle</span> <span class="o">=</span> <span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">async_op</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="c1"># 在通信进行时执行与通信结果无关的本地计算</span>
+    <span class="n">local_out</span> <span class="o">=</span> <span class="n">layer1</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="c1"># 在真正需要通信结果前等待</span>
+    <span class="n">handle</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+
+    <span class="c1"># 使用通信结果继续计算</span>
+    <span class="k">return</span> <span class="n">layer2</span><span class="p">(</span><span class="n">local_out</span> <span class="o">+</span> <span class="n">x</span><span class="p">)</span>  <span class="c1"># x 已经完成 all_reduce</span>
+</code></pre></div>
+
+<p>更复杂的场景下，编译器会构建通信-计算依赖图，通过拓扑排序找出最优的执行顺序：</p>
+<div class="codehilite"><pre><span></span><code>依赖图分析：
+节点 A (计算) ─→ 节点 B (通信) ─→ 节点 D (计算)
+     ↓                              ↑
+节点 C (计算) ─────────────────────┘
+
+优化后的执行顺序：
+
+1. 启动 B (异步通信)
+2. 执行 A
+3. 执行 C  
+4. 等待 B 完成
+5. 执行 D
+</code></pre></div>
+
+<p><strong>通信融合与批处理</strong></p>
+<p>小消息的通信开销主要来自于延迟而非带宽。编译器通过识别和合并多个小规模通信操作来摊销延迟开销：</p>
+<div class="codehilite"><pre><span></span><code>优化前（3次通信，3倍延迟）：
+  AllReduce(tensor1, size=1MB)  # 延迟 100us
+  AllReduce(tensor2, size=1MB)  # 延迟 100us
+  AllReduce(tensor3, size=1MB)  # 延迟 100us
+  总时间 = 300us + 传输时间
+
+优化后（1次通信，1倍延迟）：
+  combined = concat([tensor1, tensor2, tensor3])
+  AllReduce(combined, size=3MB)  # 延迟 100us
+  tensor1, tensor2, tensor3 = split(combined)
+  总时间 = 100us + 传输时间
+</code></pre></div>
+
+<p>编译器还会考虑通信拓扑来优化通信模式。例如，在 NVLink 连接的 GPU 间使用 Ring AllReduce，在 InfiniBand 网络上使用 Tree AllReduce：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">CommunicationOptimizer</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">optimize_allreduce</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tensors</span><span class="p">,</span> <span class="n">topology</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">topology</span> <span class="o">==</span> <span class="s2">&quot;nvlink&quot;</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">tensors</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">8</span><span class="p">:</span>
+            <span class="c1"># NVLink 适合 Ring AllReduce</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ring_allreduce</span><span class="p">(</span><span class="n">tensors</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">topology</span> <span class="o">==</span> <span class="s2">&quot;infiniband&quot;</span><span class="p">:</span>
+            <span class="c1"># InfiniBand 适合 Tree AllReduce</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">tree_allreduce</span><span class="p">(</span><span class="n">tensors</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># 默认使用 NCCL 的自动选择</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">nccl_allreduce</span><span class="p">(</span><span class="n">tensors</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>梯度累积与延迟通信</strong></p>
+<p>在推理场景中虽然没有梯度，但在在线学习或少样本适应的场景下，编译器仍需要优化梯度通信：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 编译器生成的梯度累积代码</span>
+<span class="k">def</span> <span class="nf">gradient_accumulation_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data_batch</span><span class="p">,</span> <span class="n">accumulation_steps</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
+    <span class="n">accumulated_grads</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">accumulation_steps</span><span class="p">):</span>
+        <span class="c1"># 前向和反向传播</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">data_batch</span><span class="p">[</span><span class="n">step</span><span class="p">])</span>
+        <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+
+        <span class="c1"># 累积梯度而不立即通信</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">accumulated_grads</span><span class="p">:</span>
+                <span class="n">accumulated_grads</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">param</span><span class="o">.</span><span class="n">grad</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">accumulated_grads</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">+=</span> <span class="n">param</span><span class="o">.</span><span class="n">grad</span>
+
+    <span class="c1"># 批量通信所有梯度</span>
+    <span class="n">handles</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">grad</span> <span class="ow">in</span> <span class="n">accumulated_grads</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">handle</span> <span class="o">=</span> <span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">grad</span><span class="p">,</span> <span class="n">async_op</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">handles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
+
+    <span class="c1"># 等待所有通信完成</span>
+    <span class="k">for</span> <span class="n">handle</span> <span class="ow">in</span> <span class="n">handles</span><span class="p">:</span>
+        <span class="n">handle</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+</code></pre></div>
+
+<h3 id="913">9.1.3 分布式推理的内存优化</h3>
+<p>在分布式环境下，内存优化变得更加复杂。每个设备不仅要管理自己的参数和激活值，还要考虑通信缓冲区和同步开销。</p>
+<p><strong>激活检查点（Activation Checkpointing）的分布式策略</strong></p>
+<p>激活检查点技术通过丢弃中间激活值并在反向传播时重新计算来节省内存。在分布式环境下，检查点的设置需要考虑通信边界：</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">options</span><span class="o">=</span><span class="p">{</span>
+    <span class="s2">&quot;distributed&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">&quot;activation_checkpoint&quot;</span><span class="p">:</span> <span class="s2">&quot;selective&quot;</span>
+<span class="p">})</span>
+<span class="k">def</span> <span class="nf">distributed_model</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="c1"># 策略1：在通信密集点设置检查点</span>
+    <span class="c1"># 减少需要保存的分布式激活值</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">checkpoint</span><span class="p">(</span><span class="n">layer1</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>  <span class="c1"># 通信前检查点</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">all_reduce</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>          <span class="c1"># 通信操作</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">layer2</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>              <span class="c1"># 不设置检查点，避免重复通信</span>
+
+    <span class="c1"># 策略2：在内存峰值点设置检查点</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">numel</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">memory_threshold</span><span class="p">:</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">checkpoint</span><span class="p">(</span><span class="n">heavy_layer</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x</span>
+</code></pre></div>
+
+<p>编译器通过分析激活值的生命周期和通信模式，自动确定最优的检查点位置：</p>
+<div class="codehilite"><pre><span></span><code>激活值生命周期分析：
+Layer1 output: [创建 t=0] ──────→ [使用 t=10] → [释放]
+Layer2 output: [创建 t=2] ──────────────→ [使用 t=15] → [释放]
+Layer3 output: [创建 t=5] ───→ [使用 t=8] → [释放]
+
+内存峰值出现在 t=5-8，应在 Layer2 后设置检查点
+</code></pre></div>
+
+<p><strong>零冗余优化器（ZeRO）集成</strong></p>
+<p>ZeRO 技术通过将模型状态（参数、梯度、优化器状态）分片到多个设备来减少每个设备的内存占用。编译器需要生成相应的通信和计算代码：</p>
+<div class="codehilite"><pre><span></span><code>ZeRO-1: 优化器状态分片
+
+  <span class="k">-</span> 每个 rank 只保存 1/N 的优化器状态
+  <span class="k">-</span> 内存节省: (optimizer_states) * (N-1)/N
+
+ZeRO-2: 优化器状态 + 梯度分片  
+
+  <span class="k">-</span> 每个 rank 只保存 1/N 的梯度
+  <span class="k">-</span> 梯度在 AllReduce 后立即分片
+  <span class="k">-</span> 内存节省: (optimizer_states + gradients) * (N-1)/N
+
+ZeRO-3: 优化器状态 + 梯度 + 参数分片
+
+  <span class="k">-</span> 每个 rank 只保存 1/N 的模型参数
+  <span class="k">-</span> 前向/反向时按需获取参数
+  <span class="k">-</span> 内存节省: (params + gradients + optimizer_states) * (N-1)/N
+</code></pre></div>
+
+<p>编译器生成的 ZeRO-3 执行流程：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">ZeRO3Executor</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">layer_id</span><span class="p">,</span> <span class="nb">input</span><span class="p">):</span>
+        <span class="c1"># 1. 收集该层参数（如果不在本地）</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gather_parameters</span><span class="p">(</span><span class="n">layer_id</span><span class="p">)</span>
+
+        <span class="c1"># 2. 执行前向计算</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="n">functional_forward</span><span class="p">(</span><span class="nb">input</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
+
+        <span class="c1"># 3. 立即释放非本地参数</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">owns_parameters</span><span class="p">(</span><span class="n">layer_id</span><span class="p">):</span>
+            <span class="k">del</span> <span class="n">params</span>  <span class="c1"># 释放内存</span>
+
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">backward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">layer_id</span><span class="p">,</span> <span class="n">grad_output</span><span class="p">):</span>
+        <span class="c1"># 1. 重新收集参数</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gather_parameters</span><span class="p">(</span><span class="n">layer_id</span><span class="p">)</span>
+
+        <span class="c1"># 2. 计算梯度</span>
+        <span class="n">grad_input</span><span class="p">,</span> <span class="n">grad_params</span> <span class="o">=</span> <span class="n">functional_backward</span><span class="p">(</span>
+            <span class="n">grad_output</span><span class="p">,</span> <span class="n">params</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 3. 规约并分片梯度</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_scatter_gradients</span><span class="p">(</span><span class="n">grad_params</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">grad_input</span>
+</code></pre></div>
+
+<p><strong>内存池与预分配策略</strong></p>
+<p>分布式环境下的内存碎片化问题更加严重。编译器通过内存池管理来优化：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">DistributedMemoryPool</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">device_id</span><span class="p">,</span> <span class="n">pool_size</span><span class="p">):</span>
+        <span class="c1"># 预分配大块连续内存</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pool</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">memory_pool</span><span class="p">(</span><span class="n">device_id</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pool</span><span class="o">.</span><span class="n">set_size</span><span class="p">(</span><span class="n">pool_size</span><span class="p">)</span>
+
+        <span class="c1"># 为不同用途划分内存区域</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;parameters&#39;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pool_size</span> <span class="o">*</span> <span class="mf">0.4</span><span class="p">),</span>
+            <span class="s1">&#39;activations&#39;</span><span class="p">:</span> <span class="p">(</span><span class="n">pool_size</span> <span class="o">*</span> <span class="mf">0.4</span><span class="p">,</span> <span class="n">pool_size</span> <span class="o">*</span> <span class="mf">0.7</span><span class="p">),</span>
+            <span class="s1">&#39;comm_buffer&#39;</span><span class="p">:</span> <span class="p">(</span><span class="n">pool_size</span> <span class="o">*</span> <span class="mf">0.7</span><span class="p">,</span> <span class="n">pool_size</span> <span class="o">*</span> <span class="mf">0.9</span><span class="p">),</span>
+            <span class="s1">&#39;workspace&#39;</span><span class="p">:</span> <span class="p">(</span><span class="n">pool_size</span> <span class="o">*</span> <span class="mf">0.9</span><span class="p">,</span> <span class="n">pool_size</span><span class="p">)</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span> <span class="nf">allocate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">purpose</span><span class="o">=</span><span class="s1">&#39;activations&#39;</span><span class="p">):</span>
+        <span class="c1"># 从对应区域分配内存</span>
+        <span class="n">region_start</span><span class="p">,</span> <span class="n">region_end</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span><span class="p">[</span><span class="n">purpose</span><span class="p">]</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">pool</span><span class="o">.</span><span class="n">allocate</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">region_start</span><span class="p">)</span>
+</code></pre></div>
+
+<hr />
+<h2 id="92_1">9.2 动态批处理与序列并行</h2>
+<h3 id="921">9.2.1 动态批处理的编译挑战</h3>
+<p>在自动驾驶的实时感知系统中，输入批次大小和序列长度经常变化。传统的静态编译无法有效处理这种动态性。</p>
+<p><strong>Continuous Batching 技术</strong></p>
+<p>连续批处理允许不同长度的序列在同一批次中处理：</p>
+<div class="codehilite"><pre><span></span><code>传统批处理（填充到最大长度）：
+Batch = [
+    [token1, token2, token3, PAD,   PAD],
+    [token1, token2, PAD,   PAD,   PAD],
+    [token1, token2, token3, token4, token5]
+]
+
+连续批处理（动态打包）：
+Active_tokens = [
+    (seq0, pos0), (seq0, pos1), (seq0, pos2),
+    (seq1, pos0), (seq1, pos1),
+    (seq2, pos0), (seq2, pos1), (seq2, pos2), (seq2, pos3), (seq2, pos4)
+]
+</code></pre></div>
+
+<p>编译器需要生成支持动态索引的核函数：</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">dynamic</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">continuous_attention</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">seq_lens</span><span class="p">):</span>
+    <span class="c1"># 编译器生成变长序列的注意力计算</span>
+    <span class="c1"># 使用 CUDA 图捕获不同长度的执行路径</span>
+    <span class="n">outputs</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">seq_len</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">seq_lens</span><span class="p">):</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">queries</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span><span class="n">seq_len</span><span class="p">]</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">keys</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span><span class="n">seq_len</span><span class="p">]</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span><span class="n">seq_len</span><span class="p">]</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">scaled_dot_product_attention</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+        <span class="n">outputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">outputs</span>
+</code></pre></div>
+
+<h3 id="922-pagedattention">9.2.2 PagedAttention 与内存管理</h3>
+<p>PagedAttention 将 KV 缓存组织成固定大小的页面，实现细粒度的内存管理：</p>
+<div class="codehilite"><pre><span></span><code>KV 缓存的页表结构：
+┌─────────────┬─────────────┬─────────────┐
+│   Page 0    │   Page 1    │   Page 2    │
+│  (32 tokens)│  (32 tokens)│  (32 tokens)│
+└─────────────┴─────────────┴─────────────┘
+       ↑              ↑              ↑
+    Seq 0         Seq 0/1        Seq 1
+
+页表映射：
+Seq 0: [Page0, Page1_partial]
+Seq 1: [Page1_partial, Page2]
+</code></pre></div>
+
+<p>编译器优化策略：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">PagedAttentionCompiler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">compile_attention</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">k_cache</span><span class="p">,</span> <span class="n">v_cache</span><span class="p">,</span> <span class="n">page_table</span><span class="p">):</span>
+        <span class="c1"># 生成分页访问的 CUDA 核函数</span>
+        <span class="n">kernel</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
+<span class="s2">        __global__ void paged_attention_kernel(</span>
+<span class="s2">            float* q, float* k_pages, float* v_pages,</span>
+<span class="s2">            int* page_table, int* page_sizes</span>
+<span class="s2">        ) {</span>
+<span class="s2">            int seq_id = blockIdx.x;</span>
+<span class="s2">            int head_id = blockIdx.y;</span>
+
+<span class="s2">            // 通过页表访问 KV 缓存</span>
+<span class="s2">            for (int page_idx : page_table[seq_id]) {</span>
+<span class="s2">                float* k_page = k_pages + page_idx * PAGE_SIZE;</span>
+<span class="s2">                float* v_page = v_pages + page_idx * PAGE_SIZE;</span>
+<span class="s2">                // 计算注意力...</span>
+<span class="s2">            }</span>
+<span class="s2">        }</span>
+<span class="s2">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">compile_cuda</span><span class="p">(</span><span class="n">kernel</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="923">9.2.3 序列并行的优化策略</h3>
+<p>对于超长序列（如自动驾驶的长时间轨迹预测），序列并行将序列维度分布到多个设备：</p>
+<div class="codehilite"><pre><span></span><code>序列并行的注意力计算：
+
+设备 0: seq[0:L/2]     设备 1: seq[L/2:L]
+   Q₀ ─────┐              Q₁ ─────┐
+   K₀ ─────┼─ AllGather → K  ─────┤
+   V₀ ─────┘              V₁ ─────┘
+      ↓                        ↓
+   Attn₀                    Attn₁
+      ↓                        ↓
+   Output₀                  Output₁
+</code></pre></div>
+
+<p>Ring Attention 优化：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">ring_attention</span><span class="p">(</span><span class="n">q_local</span><span class="p">,</span> <span class="n">k_local</span><span class="p">,</span> <span class="n">v_local</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">world_size</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    环形注意力：每个设备只持有部分 KV，通过环形传递计算完整注意力</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">output</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">q_local</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">world_size</span><span class="p">):</span>
+        <span class="c1"># 计算当前 KV 块的注意力</span>
+        <span class="n">attn_weights</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">q_local</span><span class="p">,</span> <span class="n">k_local</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">attn_output</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">attn_weights</span><span class="p">,</span> <span class="n">v_local</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">+=</span> <span class="n">attn_output</span>
+
+        <span class="c1"># 环形传递 KV 到下一个 rank</span>
+        <span class="n">k_local</span> <span class="o">=</span> <span class="n">ring_send_recv</span><span class="p">(</span><span class="n">k_local</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">world_size</span><span class="p">)</span>
+        <span class="n">v_local</span> <span class="o">=</span> <span class="n">ring_send_recv</span><span class="p">(</span><span class="n">v_local</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">world_size</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">output</span>
+</code></pre></div>
+
+<hr />
+<h2 id="93_1">9.3 硬件加速器适配</h2>
+<h3 id="931-nputpu">9.3.1 NPU/TPU 的编译后端</h3>
+<p>不同的硬件加速器有其独特的架构特点，编译器需要生成相应的优化代码。</p>
+<p><strong>华为昇腾 NPU 适配</strong></p>
+<p>昇腾 NPU 使用 CANN 计算架构，编译器需要：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># PyTorch 到 CANN 图的转换</span>
+<span class="k">class</span> <span class="nc">AscendCompiler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">compile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">torch_model</span><span class="p">):</span>
+        <span class="c1"># 1. 图捕获与分析</span>
+        <span class="n">graph</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">fx</span><span class="o">.</span><span class="n">symbolic_trace</span><span class="p">(</span><span class="n">torch_model</span><span class="p">)</span>
+
+        <span class="c1"># 2. 算子映射</span>
+        <span class="n">cann_graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">map_to_cann_ops</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
+
+        <span class="c1"># 3. Cube 单元优化（矩阵计算单元）</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">optimize_cube_ops</span><span class="p">(</span><span class="n">cann_graph</span><span class="p">)</span>
+
+        <span class="c1"># 4. Vector 单元优化（向量计算单元）</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">optimize_vector_ops</span><span class="p">(</span><span class="n">cann_graph</span><span class="p">)</span>
+
+        <span class="c1"># 5. 数据排布优化（NCHW -&gt; NC1HWC0）</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">optimize_data_layout</span><span class="p">(</span><span class="n">cann_graph</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">cann_graph</span>
+</code></pre></div>
+
+<p><strong>Google TPU 适配</strong></p>
+<p>TPU 的 systolic array 架构需要特殊的编译优化：</p>
+<div class="codehilite"><pre><span></span><code>TPU v4 架构特点：
+
+- 128x128 systolic array
+- HBM2e 内存
+- 高带宽互联
+
+编译优化要点：
+
+1. 矩阵分块以匹配 systolic array 大小
+2. XLA 编译器集成
+3. bfloat16 自动混合精度
+</code></pre></div>
+
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch_xla</span><span class="o">.</span><span class="n">compile</span><span class="p">()</span>
+<span class="k">def</span> <span class="nf">tpu_optimized_model</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="c1"># XLA 编译器自动优化：</span>
+    <span class="c1"># - 算子融合</span>
+    <span class="c1"># - 内存布局优化</span>
+    <span class="c1"># - systolic array 利用率最大化</span>
+    <span class="k">with</span> <span class="n">torch_xla</span><span class="o">.</span><span class="n">amp</span><span class="o">.</span><span class="n">autocast</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="932-asic">9.3.2 自定义 ASIC 的图映射</h3>
+<p>对于专用 AI 芯片（如 Tesla Dojo、Waymo TPU），需要自定义编译后端：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">CustomASICCompiler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hw_spec</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hw_spec</span> <span class="o">=</span> <span class="n">hw_spec</span>  <span class="c1"># 硬件规格</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">op_library</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">load_op_library</span><span class="p">()</span>  <span class="c1"># 算子库</span>
+
+    <span class="k">def</span> <span class="nf">compile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">):</span>
+        <span class="c1"># 1. 图级优化</span>
+        <span class="n">graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">capture_graph</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+        <span class="n">graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fuse_operators</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
+
+        <span class="c1"># 2. 算子选择</span>
+        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">nodes</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">op</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">op_library</span><span class="p">:</span>
+                <span class="c1"># 使用硬件原生算子</span>
+                <span class="n">node</span><span class="o">.</span><span class="n">impl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">op_library</span><span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">op</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># 分解为基础算子</span>
+                <span class="n">node</span><span class="o">.</span><span class="n">impl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">decompose</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">op</span><span class="p">)</span>
+
+        <span class="c1"># 3. 内存分配</span>
+        <span class="n">memory_plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">allocate_memory</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
+
+        <span class="c1"># 4. 指令生成</span>
+        <span class="n">instructions</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_instructions</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">memory_plan</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">ASICExecutable</span><span class="p">(</span><span class="n">instructions</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="933">9.3.3 异构计算的调度策略</h3>
+<p>在自动驾驶系统中，经常需要协调 CPU、GPU、NPU 等多种计算资源：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">异构执行示例：</span>
+<span class="err">┌─────────────┐</span><span class="w">     </span><span class="err">┌─────────────┐</span><span class="w">     </span><span class="err">┌─────────────┐</span>
+<span class="err">│</span><span class="w">  </span><span class="n">CPU</span><span class="w">        </span><span class="err">│</span><span class="w">     </span><span class="err">│</span><span class="w">  </span><span class="n">GPU</span><span class="w">        </span><span class="err">│</span><span class="w">     </span><span class="err">│</span><span class="w">  </span><span class="n">NPU</span><span class="w">        </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">预处理</span><span class="w">     </span><span class="err">│</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">│</span><span class="w">  </span><span class="err">主干网络</span><span class="w">   </span><span class="err">│</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">│</span><span class="w">  </span><span class="err">后处理</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">数据加载</span><span class="w">   </span><span class="err">│</span><span class="w">     </span><span class="err">│</span><span class="w">  </span><span class="err">特征提取</span><span class="w">   </span><span class="err">│</span><span class="w">     </span><span class="err">│</span><span class="w">  </span><span class="n">NMS</span><span class="w">        </span><span class="err">│</span>
+<span class="err">└─────────────┘</span><span class="w">     </span><span class="err">└─────────────┘</span><span class="w">     </span><span class="err">└─────────────┘</span>
+</code></pre></div>
+
+<p>编译器的异构调度优化：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">HeterogeneousScheduler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">schedule</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">,</span> <span class="n">devices</span><span class="p">):</span>
+        <span class="c1"># 1. 设备能力建模</span>
+        <span class="n">device_profiles</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">profile_devices</span><span class="p">(</span><span class="n">devices</span><span class="p">)</span>
+
+        <span class="c1"># 2. 算子放置决策</span>
+        <span class="n">placement</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">nodes</span><span class="p">():</span>
+            <span class="c1"># 基于算子特性和设备能力匹配</span>
+            <span class="n">best_device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_best_device</span><span class="p">(</span>
+                <span class="n">node</span><span class="p">,</span> <span class="n">device_profiles</span>
+            <span class="p">)</span>
+            <span class="n">placement</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="n">best_device</span>
+
+        <span class="c1"># 3. 插入数据传输</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">insert_transfers</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">placement</span><span class="p">)</span>
+
+        <span class="c1"># 4. 流水线优化</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">optimize_pipeline</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">placement</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">placement</span>
+</code></pre></div>
+
+<hr />
+<h2 id="94_1">9.4 编译器技术的未来发展</h2>
+<h3 id="941-ai">9.4.1 AI 编译器的发展趋势</h3>
+<ol>
+<li><strong>自适应编译</strong></li>
+</ol>
+<p>未来的编译器将具备运行时自适应能力：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">AdaptiveCompiler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">perf_history</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">compilation_cache</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span> <span class="nf">compile_adaptive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">input_shape</span><span class="p">):</span>
+        <span class="c1"># 基于历史性能数据选择编译策略</span>
+        <span class="k">if</span> <span class="n">input_shape</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">perf_history</span><span class="p">:</span>
+            <span class="n">best_config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">perf_history</span><span class="p">[</span><span class="n">input_shape</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># 在线搜索最优配置</span>
+            <span class="n">best_config</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">auto_tune</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">input_shape</span><span class="p">)</span>
+
+        <span class="c1"># 增量编译</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">should_recompile</span><span class="p">(</span><span class="n">best_config</span><span class="p">):</span>
+            <span class="n">compiled</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">recompile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">best_config</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">compilation_cache</span><span class="p">[</span><span class="n">input_shape</span><span class="p">]</span> <span class="o">=</span> <span class="n">compiled</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compilation_cache</span><span class="p">[</span><span class="n">input_shape</span><span class="p">]</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>神经网络辅助编译</strong></li>
+</ol>
+<p>使用机器学习模型预测最优编译策略：</p>
+<div class="codehilite"><pre><span></span><code>编译决策网络：
+输入特征：[图结构, 硬件特性, 数据分布]
+     ↓
+  特征提取
+     ↓
+  决策网络
+     ↓
+输出：[算子融合策略, 内存布局, 并行策略]
+</code></pre></div>
+
+<h3 id="942-ir">9.4.2 跨框架的统一 IR</h3>
+<p><strong>MLIR（Multi-Level Intermediate Representation）</strong></p>
+<p>MLIR 提供了多层次的中间表示，支持渐进式降低：</p>
+<div class="codehilite"><pre><span></span><code>PyTorch Model
+     ↓
+Torch Dialect    ←── 高层抽象
+     ↓
+Linalg Dialect   ←── 线性代数操作
+     ↓
+Affine Dialect   ←── 循环优化
+     ↓
+LLVM Dialect     ←── 底层代码生成
+     ↓
+Target Code
+</code></pre></div>
+
+<p>统一 IR 的优势：</p>
+<ul>
+<li>复用优化 passes</li>
+<li>跨框架模型迁移</li>
+<li>硬件厂商统一适配</li>
+</ul>
+<h3 id="943-">9.4.3 量子-经典混合计算</h3>
+<p>随着量子计算的发展，编译器需要支持量子-经典混合编程：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">QuantumHybridCompiler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">compile_hybrid</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">classical_model</span><span class="p">,</span> <span class="n">quantum_circuit</span><span class="p">):</span>
+        <span class="c1"># 1. 识别量子加速机会</span>
+        <span class="n">quantum_ops</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">identify_quantum_advantage</span><span class="p">(</span>
+            <span class="n">classical_model</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 2. 量子电路优化</span>
+        <span class="n">optimized_circuit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimize_quantum_circuit</span><span class="p">(</span>
+            <span class="n">quantum_circuit</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 3. 经典-量子接口生成</span>
+        <span class="n">interface</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_interface</span><span class="p">(</span>
+            <span class="n">classical_model</span><span class="p">,</span> <span class="n">optimized_circuit</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 4. 错误缓解策略</span>
+        <span class="n">error_mitigation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_error_mitigation</span><span class="p">(</span>
+            <span class="n">optimized_circuit</span>
+        <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">HybridExecutable</span><span class="p">(</span>
+            <span class="n">classical_model</span><span class="p">,</span> <span class="n">optimized_circuit</span><span class="p">,</span> <span class="n">interface</span>
+        <span class="p">)</span>
+</code></pre></div>
+
+<h3 id="944">9.4.4 编译器的可解释性</h3>
+<p>未来的编译器将提供更好的可解释性和调试能力：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">ExplainableCompiler</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">compile_with_explanation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">):</span>
+        <span class="n">decisions</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="c1"># 记录每个优化决策</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">decision_tracker</span><span class="p">()</span> <span class="k">as</span> <span class="n">tracker</span><span class="p">:</span>
+            <span class="c1"># 算子融合决策</span>
+            <span class="n">fusion_plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan_fusion</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+            <span class="n">tracker</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="s2">&quot;fusion&quot;</span><span class="p">,</span> <span class="n">fusion_plan</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">explain_fusion</span><span class="p">)</span>
+
+            <span class="c1"># 内存规划决策</span>
+            <span class="n">memory_plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan_memory</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+            <span class="n">tracker</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="s2">&quot;memory&quot;</span><span class="p">,</span> <span class="n">memory_plan</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">explain_memory</span><span class="p">)</span>
+
+            <span class="c1"># 并行策略决策</span>
+            <span class="n">parallel_plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan_parallelism</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+            <span class="n">tracker</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="s2">&quot;parallel&quot;</span><span class="p">,</span> <span class="n">parallel_plan</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">explain_parallel</span><span class="p">)</span>
+
+        <span class="c1"># 生成可视化报告</span>
+        <span class="n">report</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_report</span><span class="p">(</span><span class="n">decisions</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">compiled_model</span><span class="p">,</span> <span class="n">report</span>
+</code></pre></div>
+
+<hr />
+<h2 id="_4">本章小结</h2>
+<p>本章深入探讨了 PyTorch 编译技术的高级主题和前沿发展方向。我们学习了四个核心领域：</p>
+<h3 id="_5">关键概念回顾</h3>
+<ol>
+<li>
+<p><strong>分布式推理与模型并行</strong>
+   - 张量并行通过切分算子计算实现设备间并行
+   - 流水线并行通过阶段划分和微批调度优化吞吐量
+   - 编译器优化通信与计算重叠、通信融合等关键技术
+   - 激活检查点和 ZeRO 技术降低内存占用</p>
+</li>
+<li>
+<p><strong>动态批处理与序列并行</strong>
+   - Continuous Batching 消除填充开销，提高 GPU 利用率
+   - PagedAttention 通过页表管理实现细粒度内存控制
+   - Ring Attention 支持超长序列的分布式处理
+   - 编译器需要生成支持动态形状的高效核函数</p>
+</li>
+<li>
+<p><strong>硬件加速器适配</strong>
+   - NPU/TPU 等专用硬件需要定制编译后端
+   - 自定义 ASIC 要求完整的图映射和指令生成
+   - 异构计算需要智能的设备调度和数据传输优化
+   - 硬件感知的编译优化是性能关键</p>
+</li>
+<li>
+<p><strong>编译器技术的未来</strong>
+   - 自适应编译根据运行时反馈动态调整策略
+   - 神经网络辅助编译使用 ML 预测最优配置
+   - MLIR 等统一 IR 实现跨框架优化复用
+   - 量子-经典混合计算带来新的编译挑战</p>
+</li>
+</ol>
+<h3 id="_6">核心公式总结</h3>
+<ol>
+<li><strong>模型并行的通信复杂度</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>通信量 = O(N × H × P)
+其中 N 是序列长度，H 是隐藏维度，P 是并行度
+</code></pre></div>
+
+<ol start="2">
+<li><strong>动态批处理的内存节省</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>内存节省率 = 1 - (实际 token 数 / (批大小 × 最大长度))
+</code></pre></div>
+
+<ol start="3">
+<li><strong>Ring Attention 的通信步数</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>通信轮数 = P (设备数)
+每轮通信量 = 2 × N/P × H (KV 的大小)
+</code></pre></div>
+
+<h3 id="_7">实践要点</h3>
+<p>在应用这些高级技术时，需要注意：</p>
+<ul>
+<li><strong>性能建模</strong>：准确评估不同并行策略的收益和开销</li>
+<li><strong>动态适应</strong>：根据实际负载动态调整批处理和并行策略</li>
+<li><strong>硬件特性</strong>：深入理解目标硬件的架构特点</li>
+<li><strong>端到端优化</strong>：综合考虑计算、内存、通信的整体优化</li>
+</ul>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter8.html" class="nav-link prev">← 第八章：性能分析与调试</a><a href="chapter10.html" class="nav-link next">第十章：综合项目实战 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

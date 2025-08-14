@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第三章：TorchScript 与图模式编程</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">PyTorch Compile/JIT 高级教程：自动驾驶与具身智能应用</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第一章：PyTorch 编译技术栈概览</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第二章：torch.compile 深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第三章：TorchScript 与图模式编程</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第四章：图断裂与重编译策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第五章：自定义算子与内核优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第六章：模型量化与混合精度</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第七章：部署与运行时优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第八章：性能分析与调试</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第九章：高级主题与前沿技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第十章：综合项目实战</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="torchscript">第三章：TorchScript 与图模式编程</h1>
+<p>在自动驾驶和具身智能系统中，模型部署面临着严格的实时性和资源约束。TorchScript 提供了一种将 PyTorch 模型转换为可优化、可序列化的中间表示（IR）的方法，使得模型能够脱离 Python 运行时独立执行。本章将深入探讨 TorchScript 的核心机制，包括两种主要的转换方式、控制流处理、自定义算子开发，以及在多模态融合网络中的应用实践。</p>
+<h2 id="_1">学习目标</h2>
+<p>完成本章学习后，您将能够：</p>
+<ol>
+<li>理解 torch.jit.script 和 torch.jit.trace 的本质区别和适用场景</li>
+<li>处理包含复杂控制流的模型脚本化</li>
+<li>开发和集成高性能的自定义 TorchScript 算子</li>
+<li>优化多模态融合网络的编译和部署</li>
+<li>识别并避免 TorchScript 编程中的常见陷阱</li>
+</ol>
+<h2 id="31-torchjitscript-vs-torchjittrace">3.1 torch.jit.script vs torch.jit.trace</h2>
+<p>TorchScript 提供了两种将 PyTorch 模型转换为图表示的方法：tracing 和 scripting。理解它们的工作原理和适用场景对于选择正确的编译策略至关重要。</p>
+<h3 id="311">3.1.1 基本概念与使用场景</h3>
+<p><strong>Tracing (torch.jit.trace)</strong> 通过运行模型并记录执行的操作来创建计算图。它就像一个"录像机"，记录下模型对特定输入的处理过程。</p>
+<div class="codehilite"><pre><span></span><code><span class="err">输入张量</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="n">Trace</span><span class="w"> </span><span class="err">记录器</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">执行路径</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">静态计算图</span>
+<span class="w">              </span><span class="o">|</span><span class="w">                    </span><span class="o">|</span>
+<span class="w">              </span><span class="n">v</span><span class="w">                    </span><span class="n">v</span>
+<span class="w">         </span><span class="err">记录每个操作</span><span class="w">          </span><span class="err">固定的执行流程</span>
+</code></pre></div>
+
+<p>Tracing 的工作原理基于操作记录机制。当我们调用 torch.jit.trace(model, example_input) 时，PyTorch 会创建一个特殊的追踪环境，在这个环境中执行模型的前向传播。每当执行到一个张量操作（如矩阵乘法、卷积、激活函数等），追踪器就会记录这个操作的类型、输入输出形状、以及操作参数。这个过程类似于程序执行的动态分析，通过实际运行来理解程序行为。</p>
+<p>追踪完成后，这些记录的操作会被组织成一个有向无环图（DAG），其中节点代表操作，边代表数据依赖关系。这个图表示是静态的，意味着无论输入数据如何变化，执行路径都是固定的。这种特性使得 trace 模式能够进行激进的优化，如操作融合、常量传播、死代码消除等。</p>
+<p><strong>Scripting (torch.jit.script)</strong> 则通过分析 Python 源代码的抽象语法树（AST）来生成 TorchScript 代码。它更像一个"翻译器"，将 Python 代码转换为 TorchScript 的类型化中间表示。</p>
+<div class="codehilite"><pre><span></span><code><span class="n">Python</span><span class="w"> </span><span class="err">代码</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="n">AST</span><span class="w"> </span><span class="err">分析器</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">类型推断</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">TorchScript</span><span class="w"> </span><span class="n">IR</span>
+<span class="w">                </span><span class="o">|</span><span class="w">                   </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">                   </span><span class="n">v</span>
+<span class="w">           </span><span class="err">语法解析</span><span class="w">            </span><span class="err">保留控制流</span>
+</code></pre></div>
+
+<p>Script 模式的核心是静态分析和类型推断。编译器首先解析 Python 函数的源代码，构建抽象语法树。然后通过数据流分析推断每个变量和表达式的类型。这个过程比 trace 复杂得多，因为需要理解 Python 的语义并将其转换为更受限但性能更好的 TorchScript 语言。</p>
+<p>TorchScript 是 Python 的一个子集，它去除了动态特性但保留了控制流结构。这意味着 if-else 条件、for/while 循环、函数调用等都会被保留在最终的计算图中。运行时，这些控制流会根据实际输入动态执行不同的路径，提供了比 trace 更大的灵活性。</p>
+<p>在自动驾驶场景中，感知模型（如目标检测网络）通常具有固定的前向传播路径，适合使用 trace；而决策规划模块包含大量条件判断，必须使用 script。例如，一个典型的自动驾驶系统可能包含：</p>
+<ol>
+<li>
+<p><strong>感知层</strong>（适合 trace）：
+   - 图像编码器：ResNet、EfficientNet 等 CNN 架构
+   - 特征金字塔网络（FPN）：固定的特征融合路径
+   - 检测头的卷积层：规则的卷积-BN-ReLU 序列</p>
+</li>
+<li>
+<p><strong>决策层</strong>（需要 script）：
+   - 轨迹预测：根据目标类型选择不同的预测模型
+   - 风险评估：基于场景的条件判断逻辑
+   - 行为规划：包含复杂的状态机和决策树</p>
+</li>
+</ol>
+<p>理解这两种模式的本质差异对于设计高效的部署方案至关重要。在实践中，往往需要将模型分解为多个部分，对每部分选择最合适的编译策略。</p>
+<h3 id="312-trace">3.1.2 Trace 模式的优势与限制</h3>
+<p><strong>优势：</strong></p>
+<ol>
+<li><strong>简单直观</strong>：无需修改代码，直接对现有模型进行 tracing</li>
+<li><strong>性能优越</strong>：生成的图更加紧凑，没有控制流开销</li>
+<li><strong>优化充分</strong>：静态图便于进行常量折叠、算子融合等优化</li>
+</ol>
+<p>让我们深入理解 trace 模式的优势来源。静态图的最大优势在于编译时优化的空间。当整个计算图在编译时完全确定，编译器可以进行全局分析和优化：</p>
+<p><strong>常量折叠（Constant Folding）</strong>：编译器可以在编译时计算所有常量表达式。例如，如果模型中有 <code>x * 2.0 * 0.5</code> 的操作序列，编译器会直接将其优化为 <code>x * 1.0</code>，甚至进一步优化为 <code>x</code>。这种优化在包含批归一化层的网络中特别有效，因为在推理模式下，BN 的参数都是常量。</p>
+<p><strong>算子融合（Operator Fusion）</strong>：相邻的逐元素操作可以融合成一个内核。典型的例子是 Conv-BN-ReLU 序列，原本需要三次内存访问（写卷积结果、读写 BN、读写 ReLU），融合后只需要一次内存往返。在内存带宽受限的场景下，这种优化可以带来 2-3 倍的性能提升。</p>
+<p><strong>内存规划（Memory Planning）</strong>：静态图允许编译器预先分配所有中间张量的内存，并且可以复用不再使用的内存空间。这种内存池化策略可以显著减少内存分配的开销和碎片化。</p>
+<p><strong>限制：</strong></p>
+<ol>
+<li><strong>无法处理控制流</strong>：条件分支和循环会被"烘焙"成固定路径</li>
+<li><strong>输入形状敏感</strong>：只能处理与 trace 时相同形状的输入</li>
+<li><strong>动态行为丢失</strong>：依赖于输入值的动态计算无法正确捕获</li>
+</ol>
+<p>这些限制的根本原因在于 trace 的"录制-回放"机制。让我们通过具体例子理解每个限制：</p>
+<p><strong>控制流固化问题</strong>：假设模型中有一个阈值判断逻辑，当置信度大于 0.5 时执行路径 A，否则执行路径 B。在 trace 时，如果示例输入导致置信度为 0.7，那么只有路径 A 会被记录。即使后续输入的置信度为 0.3，模型仍然会执行路径 A，导致错误的结果。</p>
+<p><strong>形状固化问题</strong>：Trace 会记录具体的张量形状而非符号形状。如果 trace 时输入形状是 [1, 3, 224, 224]，那么推理时输入 [2, 3, 224, 224] 会导致形状不匹配错误。虽然可以通过 torch.jit.trace 的 check_inputs 参数提供多个示例来缓解，但这仍然是一个根本性限制。</p>
+<p><strong>动态计算丢失</strong>：某些操作的结果依赖于张量的具体值而非形状。例如，torch.nonzero（找出非零元素的索引）返回的张量大小取决于输入中非零元素的数量。Trace 模式会固定返回特定大小的张量，无法适应不同输入。</p>
+<p>考虑一个简化的车道线检测后处理模块：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">模型输出</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">NMS处理</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">动态数量的检测框</span>
+<span class="w">           </span><span class="o">|</span>
+<span class="w">           </span><span class="n">v</span>
+<span class="w">      </span><span class="err">根据置信度阈值筛选（控制流）</span>
+</code></pre></div>
+
+<p>这种情况下，trace 会固定检测框的数量，无法适应不同场景下检测结果数量的变化。</p>
+<p><strong>实际案例：YOLO 后处理的挑战</strong></p>
+<p>在 YOLO 等目标检测模型中，后处理步骤包含大量动态操作：</p>
+<ol>
+<li>置信度筛选：保留置信度大于阈值的预测框</li>
+<li>NMS 处理：根据 IoU 阈值去除重复检测</li>
+<li>类别筛选：可能只保留特定类别的检测结果</li>
+</ol>
+<p>这些操作的输出数量都是动态的，取决于场景复杂度。在高速公路场景可能只有几个目标，而在拥挤的城市街道可能有上百个目标。使用 trace 会将检测数量固定在 trace 时的值，严重限制模型的实用性。</p>
+<p><strong>缓解策略</strong>：</p>
+<ol>
+<li><strong>分离静态和动态部分</strong>：将模型分为静态的特征提取部分（使用 trace）和动态的后处理部分（使用 script 或保持为 Python）</li>
+<li><strong>填充到固定大小</strong>：始终返回固定数量的检测框，用无效值填充，但这会浪费计算和内存</li>
+<li><strong>多版本编译</strong>：为不同的输入配置编译多个版本，运行时根据输入特征选择</li>
+</ol>
+<h3 id="313-script">3.1.3 Script 模式的类型系统</h3>
+<p>TorchScript 实现了一个静态类型系统，支持以下核心类型：</p>
+<p><strong>基础类型：</strong></p>
+<ul>
+<li>Tensor：张量类型，可指定设备和数据类型</li>
+<li>int, float, bool：标量类型</li>
+<li>str：字符串类型</li>
+<li>None：空类型</li>
+</ul>
+<p>TorchScript 的类型系统设计借鉴了静态类型语言的优点，同时保持了与 Python 的兼容性。这个类型系统的核心目标是在编译时捕获类型错误，生成高效的机器码，并提供清晰的接口定义。</p>
+<p><strong>张量类型的细节</strong>：在 TorchScript 中，Tensor 类型包含了丰富的元信息：</p>
+<ul>
+<li><strong>设备类型</strong>：CPU、CUDA、XLA 等</li>
+<li><strong>数据类型</strong>：float32、float16、int8 等</li>
+<li><strong>形状信息</strong>：可以是具体形状如 [3, 224, 224]，也可以是符号形状如 [N, C, H, W]</li>
+<li><strong>内存布局</strong>：连续（contiguous）或跨步（strided）</li>
+</ul>
+<p>这些信息使得编译器能够选择最优的内核实现。例如，知道张量在 CUDA 上且是 float16 类型，编译器可以选择使用 Tensor Core 加速的内核。</p>
+<p><strong>容器类型：</strong></p>
+<ul>
+<li>List[T]：同质列表</li>
+<li>Tuple[T1, T2, ...]：异质元组</li>
+<li>Dict[K, V]：字典类型</li>
+<li>Optional[T]：可选类型</li>
+</ul>
+<p>容器类型的设计平衡了表达能力和性能。让我们深入理解每种容器的特性和使用场景：</p>
+<p><strong>List[T] - 同质列表</strong>：所有元素必须是相同类型 T。这个限制使得列表可以用连续内存表示，访问效率高。在自动驾驶中，List[Tensor] 常用于表示多尺度特征图或多个目标的特征向量。列表支持动态长度，可以在运行时添加或删除元素，但频繁的大小变化会导致内存重分配。</p>
+<p><strong>Tuple - 异质元组</strong>：可以包含不同类型的元素，但长度和类型在编译时固定。元组通常用于函数返回多个值，如检测模型返回 (boxes, scores, classes)。由于元组的结构在编译时已知，编译器可以完全展开元组操作，避免运行时开销。</p>
+<p><strong>Dict[K, V] - 字典类型</strong>：键和值都必须是同质的。TorchScript 的字典实现基于哈希表，提供 O(1) 的平均访问时间。在多任务学习中，Dict[str, Tensor] 常用于存储不同任务的输出。需要注意的是，字典的迭代顺序在 TorchScript 中是确定的（插入顺序），这与 Python 3.7+ 一致。</p>
+<p><strong>Optional[T] - 可选类型</strong>：表示值可能是 T 类型或 None。这在处理可能失败的操作时特别有用。例如，目标跟踪中，如果目标丢失，返回 Optional[Tensor] 可以优雅地处理这种情况。编译器会插入必要的空值检查，确保类型安全。</p>
+<p><strong>类型推断规则：</strong></p>
+<ol>
+<li>函数参数需要类型注解（除了 self 和 Tensor 类型）</li>
+<li>返回值类型会自动推断</li>
+<li>局部变量类型从初始化表达式推断</li>
+<li>类属性必须在 <strong>init</strong> 中初始化</li>
+</ol>
+<p>类型推断的工作原理基于数据流分析。编译器构建一个类型约束图，通过求解约束系统来推断未知类型。这个过程类似于 Hindley-Milner 类型推断，但针对 PyTorch 的特点进行了定制：</p>
+<p><strong>前向推断</strong>：从已知类型的表达式推断未知类型</p>
+<div class="codehilite"><pre><span></span><code>x = torch.zeros(3, 4)  # x 的类型推断为 Tensor
+y = x.sum()            # y 的类型推断为 Tensor（标量）
+z = y.item()           # z 的类型推断为 float
+</code></pre></div>
+
+<p><strong>后向推断</strong>：从使用上下文推断类型</p>
+<div class="codehilite"><pre><span></span><code><span class="n">def</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="n">Tensor</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Tensor</span><span class="o">:</span>
+<span class="w">    </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">helper</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">      </span><span class="err">#</span><span class="w"> </span><span class="n">helper</span><span class="w"> </span><span class="err">的参数类型推断为</span><span class="w"> </span><span class="n">Tensor</span>
+<span class="w">    </span><span class="kr">return</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w">       </span><span class="err">#</span><span class="w"> </span><span class="n">helper</span><span class="w"> </span><span class="err">的返回类型推断为</span><span class="w"> </span><span class="n">Tensor</span>
+</code></pre></div>
+
+<p><strong>泛型推断</strong>：对于泛型函数，根据实际参数推断类型参数</p>
+<div class="codehilite"><pre><span></span><code><span class="n">def</span><span class="w"> </span><span class="k">first</span><span class="p">(</span><span class="nl">x</span><span class="p">:</span><span class="w"> </span><span class="n">List</span><span class="o">[</span><span class="n">T</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nl">T</span><span class="p">:</span><span class="w">  </span><span class="err">#</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">是类型变量</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="o">[</span><span class="n">0</span><span class="o">]</span>
+
+<span class="k">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">first</span><span class="p">(</span><span class="o">[</span><span class="n">1, 2, 3</span><span class="o">]</span><span class="p">)</span><span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">推断为</span><span class="w"> </span><span class="nc">int</span>
+</code></pre></div>
+
+<p>类型系统确保了编译时的类型安全，避免了运行时类型错误。在具身智能的控制网络中，明确的类型定义有助于：</p>
+<ul>
+<li>提前发现类型不匹配错误</li>
+<li>生成更高效的机器码</li>
+<li>支持硬件加速器的类型映射</li>
+</ul>
+<p><strong>高级类型特性</strong>：</p>
+<p><strong>Union 类型</strong>：TorchScript 支持有限的 Union 类型，主要用于 Optional。完整的 Union 类型支持（如 Union[int, float]）会使类型推断复杂化，因此被限制。</p>
+<p><strong>类型别名</strong>：可以定义类型别名来提高代码可读性：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">DetectionOutput</span> <span class="o">=</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">]</span>  <span class="c1"># (boxes, scores, classes)</span>
+</code></pre></div>
+
+<p><strong>递归类型</strong>：TorchScript 不支持直接的递归类型定义，但可以通过类来实现树形结构。</p>
+<p><strong>类型注解的最佳实践</strong>：</p>
+<ol>
+<li><strong>明确优于隐式</strong>：即使可以推断，添加类型注解可以提高代码可读性</li>
+<li><strong>使用类型别名</strong>：为复杂类型定义别名，特别是在接口边界</li>
+<li><strong>避免 Any 类型</strong>：TorchScript 不支持 Any，强制类型明确性</li>
+<li><strong>容器类型参数化</strong>：始终指定容器的元素类型，如 List[Tensor] 而非 List</li>
+</ol>
+<h3 id="314">3.1.4 混合使用策略</h3>
+<p>实际应用中，通常需要结合使用 trace 和 script 来获得最佳效果。常见的混合策略包括：</p>
+<p><strong>策略1：主干 trace + 后处理 script</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">CNN</span><span class="w"> </span><span class="err">特征提取（</span><span class="n">trace</span><span class="err">）</span><span class="o">--&gt;</span><span class="w"> </span><span class="err">特征图</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">检测头（</span><span class="n">script</span><span class="w"> </span><span class="n">with</span><span class="w"> </span><span class="n">NMS</span><span class="err">）</span>
+<span class="w">                                    </span><span class="o">|</span>
+<span class="w">                                    </span><span class="n">v</span>
+<span class="w">                              </span><span class="err">包含控制流的后处理</span>
+</code></pre></div>
+
+<p><strong>策略2：递归嵌套</strong>
+通过 torch.jit.script 装饰器标记需要保留控制流的函数，然后在 trace 过程中调用这些函数。</p>
+<p><strong>策略3：分阶段编译</strong></p>
+<ol>
+<li>先对稳定的模块进行 trace</li>
+<li>对包含动态逻辑的模块使用 script</li>
+<li>最后组合成完整的 TorchScript 模型</li>
+</ol>
+<p>在自动驾驶的多任务网络中，可以对共享的骨干网络使用 trace，而对不同的任务头（检测、分割、深度估计）分别选择合适的编译方式。</p>
+<h2 id="32">3.2 控制流与动态行为处理</h2>
+<p>控制流是区分 TorchScript 与静态图框架的关键特性。正确处理条件分支、循环和递归对于构建灵活的推理系统至关重要。</p>
+<h3 id="321">3.2.1 条件分支的编译优化</h3>
+<p>TorchScript 支持 Python 的 if-else 语句，但会进行特殊的编译优化：</p>
+<p><strong>分支预测与推测执行：</strong>
+当条件可以在编译时确定时，TorchScript 会进行死代码消除（DCE）。对于运行时条件，编译器会生成两个分支的代码，并在执行时选择。</p>
+<div class="codehilite"><pre><span></span><code><span class="err">条件表达式</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="err">静态分析</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">编译时常量？</span>
+<span class="w">                </span><span class="o">|</span><span class="w">                    </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">                    </span><span class="n">v</span>
+<span class="w">           </span><span class="err">生成两个分支</span><span class="w">          </span><span class="err">消除死分支</span>
+<span class="w">                </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span>
+<span class="w">          </span><span class="err">运行时分支选择</span>
+</code></pre></div>
+
+<p><strong>条件计算的向量化：</strong>
+对于简单的条件赋值，TorchScript 会尝试使用 torch.where 进行向量化：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">标量条件</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">逐元素判断</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">性能开销大</span>
+<span class="w">    </span><span class="o">|</span>
+<span class="w">    </span><span class="n">v</span>
+<span class="err">向量化条件</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">torch</span><span class="p">.</span><span class="n">where</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">SIMD</span><span class="w"> </span><span class="err">并行</span>
+</code></pre></div>
+
+<p>在自动驾驶的目标跟踪中，根据目标的运动状态选择不同的预测模型是常见需求。合理的条件分支设计可以显著提升推理效率。</p>
+<h3 id="322">3.2.2 循环结构的展开与优化</h3>
+<p>TorchScript 支持 for 和 while 循环，但有特定的优化策略：</p>
+<p><strong>循环展开（Loop Unrolling）：</strong>
+对于固定次数的小循环，编译器会自动展开以减少循环开销：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nf">range</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">:</span><span class="w">     </span><span class="o">--&gt;</span><span class="w">    </span><span class="err">操作</span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="err">操作</span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="err">操作</span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="err">操作</span><span class="mi">3</span>
+<span class="w">    </span><span class="err">操作</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>循环不变量外提（Loop Invariant Code Motion）：</strong>
+将循环内不变的计算移到循环外：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">循环体</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="err">依赖分析</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">不变量？</span>
+<span class="w">            </span><span class="o">|</span><span class="w">                </span><span class="o">|</span>
+<span class="w">            </span><span class="n">v</span><span class="w">                </span><span class="n">v</span>
+<span class="w">        </span><span class="err">保留在循环内</span><span class="w">    </span><span class="err">提升到循环外</span>
+</code></pre></div>
+
+<p><strong>动态循环的限制：</strong></p>
+<ol>
+<li>循环次数必须是整数类型</li>
+<li>循环体内不能修改循环变量</li>
+<li>break 和 continue 支持但会影响优化</li>
+</ol>
+<p>在点云处理中，对每个点进行独立处理的循环可以通过批量化操作替代，避免 Python 循环的开销。</p>
+<h3 id="323">3.2.3 动态形状的处理技巧</h3>
+<p>动态形状是部署中的常见挑战，TorchScript 提供了符号形状（symbolic shapes）机制：</p>
+<p><strong>形状传播规则：</strong></p>
+<ol>
+<li><strong>保守传播</strong>：未知维度标记为 -1</li>
+<li><strong>形状特化</strong>：为常见形状生成特化代码</li>
+<li><strong>运行时检查</strong>：插入必要的形状断言</li>
+</ol>
+<p><strong>处理策略：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">动态批次大小：</span>
+<span class="err">输入</span><span class="w"> </span><span class="p">[</span><span class="n">N</span><span class="p">,</span><span class="w"> </span><span class="n">C</span><span class="p">,</span><span class="w"> </span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">W</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="err">为符号维度</span>
+<span class="w">                      </span><span class="o">|</span>
+<span class="w">                      </span><span class="n">v</span>
+<span class="w">                </span><span class="err">编译多个特化版本</span>
+<span class="w">                </span><span class="p">(</span><span class="n">N</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="p">...)</span>
+</code></pre></div>
+
+<p><strong>形状相关的优化：</strong></p>
+<ul>
+<li>内存预分配：基于最大可能形状</li>
+<li>算子选择：根据实际形状选择最优实现</li>
+<li>缓存策略：重用相同形状的中间结果</li>
+</ul>
+<p>在具身智能的视觉输入处理中，图像分辨率可能因任务而异。使用形状特化可以在保持灵活性的同时获得接近静态图的性能。</p>
+<h3 id="324">3.2.4 递归函数的脚本化</h3>
+<p>TorchScript 支持递归函数，但需要注意：</p>
+<p><strong>递归深度限制：</strong>
+默认递归深度限制为 256，可通过 torch._C._jit_set_max_recursion_depth 调整。</p>
+<p><strong>尾递归优化：</strong>
+TorchScript 不进行自动的尾递归优化，需要手动转换为循环。</p>
+<p><strong>递归类型推断：</strong>
+递归函数必须有明确的返回类型注解，因为类型推断无法处理递归依赖。</p>
+<div class="codehilite"><pre><span></span><code><span class="err">递归调用</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="err">深度检查</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">超过限制？</span>
+<span class="w">              </span><span class="o">|</span><span class="w">                </span><span class="o">|</span>
+<span class="w">              </span><span class="n">v</span><span class="w">                </span><span class="n">v</span>
+<span class="w">          </span><span class="err">继续执行</span><span class="w">        </span><span class="err">抛出异常</span>
+<span class="w">              </span><span class="o">|</span>
+<span class="w">              </span><span class="n">v</span>
+<span class="w">        </span><span class="err">栈帧管理开销</span>
+</code></pre></div>
+
+<p><strong>最佳实践：</strong></p>
+<ol>
+<li>优先使用迭代而非递归</li>
+<li>对于树形结构遍历，考虑使用显式栈</li>
+<li>利用动态规划避免重复计算</li>
+</ol>
+<p>在机器人的运动规划中，递归的路径搜索算法（如 RRT）应该转换为迭代版本以提高效率。</p>
+<h2 id="33-torchscript">3.3 自定义 TorchScript 算子</h2>
+<p>当内置算子无法满足需求时，自定义算子成为必要选择。这在处理特定硬件加速、领域特定算法时尤为重要。</p>
+<h3 id="331">3.3.1 算子注册机制</h3>
+<p>TorchScript 的算子注册遵循分发（dispatch）机制：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">算子调用</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="o">[</span><span class="n">Dispatcher</span><span class="o">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">后端选择</span>
+<span class="w">                </span><span class="o">|</span><span class="w">               </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">               </span><span class="n">v</span>
+<span class="w">           </span><span class="p">(</span><span class="n">CPU</span><span class="o">/</span><span class="n">CUDA</span><span class="o">/</span><span class="p">...)</span><span class="w">   </span><span class="n">具体实现</span>
+<span class="w">                </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span>
+<span class="w">           </span><span class="k">Schema</span><span class="w"> </span><span class="n">验证</span>
+</code></pre></div>
+
+<p><strong>注册流程：</strong></p>
+<ol>
+<li><strong>定义算子 Schema</strong>：描述输入输出类型</li>
+<li><strong>实现算子逻辑</strong>：C++ 或 CUDA 代码</li>
+<li><strong>注册到分发器</strong>：关联 schema 和实现</li>
+<li><strong>Python 绑定</strong>：使算子可从 Python 调用</li>
+</ol>
+<p><strong>Schema 定义语法：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="o">&lt;</span><span class="err">返回类型</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&lt;</span><span class="err">算子名</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&lt;</span><span class="err">参数列表</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">&lt;</span><span class="err">返回值名称</span><span class="o">&gt;</span>
+</code></pre></div>
+
+<p>支持的参数类型包括：</p>
+<ul>
+<li>Tensor：张量参数</li>
+<li>Scalar：标量参数（int, float, bool）</li>
+<li>int[]：整数列表</li>
+<li>Tensor?：可选张量</li>
+<li>Tensor(a!)：原地修改的张量</li>
+</ul>
+<p>在自动驾驶的激光雷达处理中，体素化（voxelization）是常见的自定义算子需求，将点云转换为规则的 3D 网格表示。</p>
+<h3 id="332-c">3.3.2 C++ 扩展开发</h3>
+<p>开发 C++ 扩展的关键步骤：</p>
+<p><strong>项目结构：</strong></p>
+<div class="codehilite"><pre><span></span><code>custom_op/
+├── csrc/
+│   ├── custom_op.cpp    # CPU 实现
+│   └── custom_op_cuda.cu # CUDA 实现
+├── setup.py              # 编译配置
+└── __init__.py           # Python 接口
+</code></pre></div>
+
+<p><strong>CPU 算子实现要点：</strong></p>
+<ol>
+<li><strong>内存管理</strong>：使用 at::empty 分配输出张量</li>
+<li><strong>并行化</strong>：利用 at::parallel_for 进行多线程</li>
+<li><strong>类型分发</strong>：AT_DISPATCH_ALL_TYPES 宏处理不同数据类型</li>
+<li><strong>错误处理</strong>：TORCH_CHECK 进行运行时检查</li>
+</ol>
+<p><strong>性能优化技巧：</strong></p>
+<ul>
+<li>避免频繁的内存分配</li>
+<li>利用连续内存布局</li>
+<li>使用 SIMD 指令（通过 ATen 的向量化接口）</li>
+<li>缓存友好的数据访问模式</li>
+</ul>
+<p>在点云的最远点采样（FPS）算法中，自定义 C++ 实现可以比纯 Python 版本快 100 倍以上。</p>
+<h3 id="333">3.3.3 性能优化策略</h3>
+<p><strong>算子融合（Operator Fusion）：</strong>
+将多个小算子合并为一个大算子，减少内存访问：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">Conv</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">BN</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">ReLU</span><span class="w">  </span><span class="o">--&gt;</span><span class="w">  </span><span class="n">FusedConvBNReLU</span>
+<span class="w">    </span><span class="o">|</span><span class="w">      </span><span class="o">|</span><span class="w">     </span><span class="o">|</span><span class="w">              </span><span class="o">|</span>
+<span class="w">    </span><span class="n">v</span><span class="w">      </span><span class="n">v</span><span class="w">     </span><span class="n">v</span><span class="w">              </span><span class="n">v</span>
+<span class="w">  </span><span class="mi">3</span><span class="err">次内存访问</span><span class="w">            </span><span class="mi">1</span><span class="err">次内存访问</span>
+</code></pre></div>
+
+<p><strong>内存布局优化：</strong></p>
+<ul>
+<li><strong>通道最后格式（NHWC）</strong>：对于某些硬件更高效</li>
+<li><strong>内存对齐</strong>：确保数据对齐到缓存行边界</li>
+<li><strong>零拷贝视图</strong>：利用 stride 操作避免数据复制</li>
+</ul>
+<p><strong>计算图优化：</strong></p>
+<ol>
+<li><strong>常量折叠</strong>：编译时计算常量表达式</li>
+<li><strong>公共子表达式消除</strong>：重用相同的计算结果</li>
+<li><strong>死代码消除</strong>：移除未使用的计算</li>
+</ol>
+<p><strong>批处理策略：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">动态批处理：</span>
+<span class="err">输入队列</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="err">批处理器</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">批次大小？</span>
+<span class="w">                </span><span class="o">|</span><span class="w">              </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">              </span><span class="n">v</span>
+<span class="w">           </span><span class="err">延迟</span><span class="w"> </span><span class="n">vs</span><span class="w"> </span><span class="err">吞吐量</span><span class="w">   </span><span class="err">自适应调整</span>
+</code></pre></div>
+
+<p>在具身智能的实时控制中，需要在延迟和吞吐量之间找到平衡点。</p>
+<h3 id="334-cuda">3.3.4 与 CUDA 内核集成</h3>
+<p>CUDA 内核开发的关键考虑：</p>
+<p><strong>线程组织：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">Grid</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">Blocks</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">Threads</span>
+<span class="w">  </span><span class="o">|</span><span class="w">         </span><span class="o">|</span><span class="w">          </span><span class="o">|</span>
+<span class="w">  </span><span class="n">v</span><span class="w">         </span><span class="n">v</span><span class="w">          </span><span class="n">v</span>
+<span class="err">全局索引</span><span class="w">  </span><span class="err">共享内存</span><span class="w">   </span><span class="err">寄存器</span>
+</code></pre></div>
+
+<p><strong>内存层次优化：</strong></p>
+<ol>
+<li><strong>全局内存</strong>：合并访问，避免 bank 冲突</li>
+<li><strong>共享内存</strong>：块内线程共享，低延迟</li>
+<li><strong>常量内存</strong>：广播读取，缓存优化</li>
+<li><strong>纹理内存</strong>：空间局部性优化</li>
+</ol>
+<p><strong>CUDA 算子实现模式：</strong></p>
+<div class="codehilite"><pre><span></span><code>主机代码：
+
+1. 检查输入
+2. 分配输出
+3. 计算启动配置
+4. 调用内核
+5. 同步（可选）
+
+设备代码：
+
+1. 计算全局索引
+2. 边界检查
+3. 执行计算
+4. 写入结果
+</code></pre></div>
+
+<p><strong>性能调优工具：</strong></p>
+<ul>
+<li>nsys：系统级性能分析</li>
+<li>ncu：内核级性能分析</li>
+<li>cuda-memcheck：内存错误检测</li>
+</ul>
+<p><strong>常见优化技术：</strong></p>
+<ol>
+<li><strong>Warp 级原语</strong>：__shfl_sync, __ballot_sync</li>
+<li><strong>原子操作优化</strong>：使用 warp 级归约减少原子操作</li>
+<li><strong>流并发</strong>：多流执行隐藏延迟</li>
+<li><strong>混合精度</strong>：利用 Tensor Core</li>
+</ol>
+<p>在自动驾驶的 3D 检测中，NMS（非极大值抑制）的 CUDA 实现是关键性能瓶颈，通过优化的并行算法可以实现实时处理。</p>
+<h2 id="34">3.4 多模态融合网络的脚本化</h2>
+<p>多模态融合是自动驾驶和具身智能的核心技术，涉及视觉、语言、激光雷达等多种输入的联合处理。</p>
+<h3 id="341-">3.4.1 视觉-语言模型的编译挑战</h3>
+<p>视觉-语言模型（VLM）结合了计算机视觉和自然语言处理，面临独特的编译挑战：</p>
+<p><strong>动态序列长度：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">文本输入</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="o">[</span><span class="n">Tokenizer</span><span class="o">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">可变长度序列</span>
+<span class="w">                </span><span class="o">|</span><span class="w">                   </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">                   </span><span class="n">v</span>
+<span class="w">           </span><span class="n">动态</span><span class="w"> </span><span class="n">padding</span><span class="w">         </span><span class="n">动态计算图</span>
+</code></pre></div>
+
+<p><strong>跨模态注意力：</strong>
+视觉特征和文本特征的交互需要特殊处理：</p>
+<div class="codehilite"><pre><span></span><code>视觉特征 [N, H*W, D_v] ──┐
+                          ├──&gt; 跨模态注意力 --&gt; 融合特征
+文本特征 [N, L, D_t] ────┘         |
+                                   v
+                              动态矩阵乘法
+</code></pre></div>
+
+<p><strong>编译策略：</strong></p>
+<ol>
+<li><strong>静态 padding</strong>：预定义最大序列长度</li>
+<li><strong>桶化（Bucketing）</strong>：为不同长度范围编译不同版本</li>
+<li><strong>动态批处理</strong>：运行时重组批次</li>
+</ol>
+<p>在自动驾驶的场景理解中，需要将道路图像与导航指令进行融合，动态序列长度是必须处理的问题。</p>
+<h3 id="342">3.4.2 注意力机制的优化</h3>
+<p>注意力机制是多模态融合的核心，其优化至关重要：</p>
+<p><strong>Flash Attention 集成：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">标准注意力：</span>
+<span class="n">Q</span><span class="w"> </span><span class="err">@</span><span class="w"> </span><span class="n">K</span><span class="o">^</span><span class="n">T</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">Softmax</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">@</span><span class="w"> </span><span class="n">V</span>
+<span class="w">   </span><span class="o">|</span><span class="w">           </span><span class="o">|</span><span class="w">          </span><span class="o">|</span>
+<span class="w">   </span><span class="n">v</span><span class="w">           </span><span class="n">v</span><span class="w">          </span><span class="n">v</span>
+<span class="n">O</span><span class="p">(</span><span class="n">N²</span><span class="p">)</span><span class="w"> </span><span class="err">内存</span><span class="w">   </span><span class="err">数值不稳定</span><span class="w">  </span><span class="err">带宽瓶颈</span>
+
+<span class="n">Flash</span><span class="w"> </span><span class="n">Attention</span><span class="err">：</span>
+<span class="err">分块计算</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">在线</span><span class="w"> </span><span class="n">Softmax</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">融合内核</span>
+<span class="w">   </span><span class="o">|</span><span class="w">            </span><span class="o">|</span><span class="w">              </span><span class="o">|</span>
+<span class="w">   </span><span class="n">v</span><span class="w">            </span><span class="n">v</span><span class="w">              </span><span class="n">v</span>
+<span class="n">O</span><span class="p">(</span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="err">内存</span><span class="w">   </span><span class="err">数值稳定</span><span class="w">     </span><span class="err">计算受限</span>
+</code></pre></div>
+
+<p><strong>多头注意力的并行化：</strong></p>
+<ul>
+<li>头间并行：不同注意力头独立计算</li>
+<li>序列并行：长序列分割到多个设备</li>
+<li>张量并行：矩阵乘法的分块计算</li>
+</ul>
+<p><strong>KV Cache 优化：</strong>
+在自回归生成中，缓存键值对以避免重复计算：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">增量计算：</span>
+<span class="err">新</span><span class="w"> </span><span class="kt">token</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">计算</span><span class="w"> </span><span class="n">Q_new</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">与缓存的</span><span class="w"> </span><span class="n">K</span><span class="p">,</span><span class="n">V</span><span class="w"> </span><span class="err">交互</span>
+<span class="w">                </span><span class="o">|</span><span class="w">                    </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">                    </span><span class="n">v</span>
+<span class="w">           </span><span class="err">仅计算新位置</span><span class="w">          </span><span class="err">重用历史计算</span>
+</code></pre></div>
+
+<h3 id="343">3.4.3 动态路由的实现</h3>
+<p>动态路由允许模型根据输入选择不同的处理路径：</p>
+<p><strong>专家混合（MoE）架构：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">输入</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="o">[</span><span class="n">Gate</span><span class="o">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="k">Top</span><span class="o">-</span><span class="n">K</span><span class="w"> </span><span class="n">选择</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="n">专家网络</span>
+<span class="w">           </span><span class="o">|</span><span class="w">            </span><span class="o">|</span><span class="w">             </span><span class="o">|</span>
+<span class="w">           </span><span class="n">v</span><span class="w">            </span><span class="n">v</span><span class="w">             </span><span class="n">v</span>
+<span class="w">      </span><span class="n">路由概率</span><span class="w">    </span><span class="n">稀疏激活</span><span class="w">      </span><span class="n">并行处理</span>
+</code></pre></div>
+
+<p><strong>TorchScript 中的实现挑战：</strong></p>
+<ol>
+<li><strong>动态分发</strong>：根据门控输出选择专家</li>
+<li><strong>负载均衡</strong>：确保专家间的计算均衡</li>
+<li><strong>批处理不规则性</strong>：不同样本选择不同专家</li>
+</ol>
+<p><strong>优化技术：</strong></p>
+<ul>
+<li><strong>静态路由表</strong>：预计算可能的路由组合</li>
+<li><strong>专家并行</strong>：将不同专家放置在不同设备</li>
+<li><strong>容量因子</strong>：限制每个专家的最大处理量</li>
+</ul>
+<p>在具身智能的任务规划中，不同任务类型（导航、操作、交互）可能需要激活不同的专家模块。</p>
+<h3 id="344">3.4.4 部署优化实践</h3>
+<p><strong>模型分片策略：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">完整模型</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="p">[</span><span class="err">分析依赖</span><span class="p">]</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">独立子图</span>
+<span class="w">                </span><span class="o">|</span><span class="w">              </span><span class="o">|</span>
+<span class="w">                </span><span class="n">v</span><span class="w">              </span><span class="n">v</span>
+<span class="w">           </span><span class="err">识别切分点</span><span class="w">      </span><span class="err">最小化通信</span>
+</code></pre></div>
+
+<p><strong>异构设备部署：</strong></p>
+<ul>
+<li><strong>CPU 部分</strong>：预处理、后处理、控制逻辑</li>
+<li><strong>GPU 部分</strong>：密集计算、矩阵运算</li>
+<li><strong>专用加速器</strong>：特定算子（如 NPU 的卷积）</li>
+</ul>
+<p><strong>内存优化技术：</strong></p>
+<ol>
+<li><strong>激活检查点</strong>：用计算换内存</li>
+<li><strong>量化感知脚本化</strong>：编译时考虑量化</li>
+<li><strong>动态内存池</strong>：重用中间缓冲区</li>
+</ol>
+<p><strong>延迟优化清单：</strong></p>
+<ul>
+<li>算子融合减少内核启动</li>
+<li>预分配输出缓冲区</li>
+<li>异步执行和流水线</li>
+<li>编译时常量传播</li>
+</ul>
+<p><strong>吞吐量优化清单：</strong></p>
+<ul>
+<li>动态批处理提高利用率</li>
+<li>多实例并行服务</li>
+<li>请求级负载均衡</li>
+<li>自适应批大小调整</li>
+</ul>
+<p>在自动驾驶的端到端模型中，需要同时处理多个摄像头输入、激光雷达点云和高精地图，合理的模型分片和设备分配是实现实时性能的关键。</p>
+<h2 id="_2">本章小结</h2>
+<p>本章深入探讨了 TorchScript 的核心概念和实践技术：</p>
+<p><strong>核心要点：</strong></p>
+<ol>
+<li><strong>Trace vs Script</strong>：trace 适合静态计算图，script 保留动态控制流</li>
+<li><strong>类型系统</strong>：静态类型确保编译时安全和运行时性能</li>
+<li><strong>控制流优化</strong>：条件分支、循环和递归的编译策略</li>
+<li><strong>自定义算子</strong>：通过 C++/CUDA 扩展实现特定功能</li>
+<li><strong>多模态融合</strong>：处理不同输入模态的编译挑战</li>
+</ol>
+<p><strong>关键公式：</strong></p>
+<ul>
+<li>注意力复杂度：O(N²D) 其中 N 是序列长度，D 是特征维度</li>
+<li>Flash Attention 内存：O(N) vs 标准 O(N²)</li>
+<li>算子融合收益：减少 (n-1) 次内存往返，n 为融合算子数</li>
+</ul>
+<p><strong>性能提升经验值：</strong></p>
+<ul>
+<li>Trace 模式：通常获得 1.5-3x 加速</li>
+<li>Script 模式：1.2-2x 加速（保留灵活性）</li>
+<li>自定义 CUDA 算子：10-100x 加速（相比纯 Python）</li>
+<li>算子融合：20-40% 内存带宽节省</li>
+</ul>
+<h2 id="_3">练习题</h2>
+<h3 id="_4">基础题</h3>
+<p><strong>练习 3.1：Trace vs Script 选择</strong>
+给定以下场景，选择合适的 TorchScript 转换方式并说明理由：
+a) ResNet-50 图像分类模型
+b) 带有动态 NMS 的 YOLO 检测器
+c) Transformer 解码器的自回归生成
+d) 根据置信度动态选择处理分支的融合网络</p>
+<p><em>提示：考虑是否有控制流和动态行为</em></p>
+<details>
+<summary>参考答案</summary>
+<p>a) <strong>Trace</strong>：ResNet-50 是纯前向传播网络，没有控制流
+b) <strong>Script</strong>：NMS 包含动态循环和条件判断
+c) <strong>Script</strong>：自回归生成有循环和 KV cache 更新
+d) <strong>Script</strong>：动态分支选择需要保留控制流</p>
+</details>
+<p><strong>练习 3.2：类型注解修正</strong>
+以下 TorchScript 函数有类型错误，请修正：</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">jit</span><span class="o">.</span><span class="n">script</span>
+<span class="k">def</span> <span class="nf">process_boxes</span><span class="p">(</span><span class="n">boxes</span><span class="p">,</span> <span class="n">scores</span><span class="p">,</span> <span class="n">threshold</span><span class="p">):</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">scores</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">scores</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">threshold</span><span class="p">:</span>
+            <span class="n">keep</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">boxes</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">keep</span>
+</code></pre></div>
+
+<p><em>提示：TorchScript 需要明确的类型注解</em></p>
+<details>
+<summary>参考答案</summary>
+<p>需要添加类型注解：</p>
+<ul>
+<li>boxes: Tensor</li>
+<li>scores: Tensor  </li>
+<li>threshold: float</li>
+<li>keep: List[Tensor]</li>
+<li>返回类型: List[Tensor]</li>
+</ul>
+<p>函数参数和返回值都需要正确的类型标注。</p>
+</details>
+<p><strong>练习 3.3：循环优化识别</strong>
+判断以下循环是否会被 TorchScript 自动展开：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 循环 A</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">):</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">weights</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+
+<span class="c1"># 循环 B  </span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>  <span class="c1"># n 是输入参数</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">*</span> <span class="n">scale</span>
+</code></pre></div>
+
+<p><em>提示：考虑循环次数是否编译时已知</em></p>
+<details>
+<summary>参考答案</summary>
+<p>循环 A：<strong>会展开</strong>，循环次数（4）是编译时常量
+循环 B：<strong>不会展开</strong>，循环次数 n 是运行时变量</p>
+<p>编译器只能展开静态已知次数的小循环。</p>
+</details>
+<h3 id="_5">挑战题</h3>
+<p><strong>练习 3.4：混合编译策略设计</strong>
+设计一个自动驾驶感知模型的 TorchScript 编译策略。模型包含：</p>
+<ul>
+<li>共享的 ResNet backbone</li>
+<li>三个任务头：目标检测（带 NMS）、语义分割、深度估计</li>
+<li>后处理融合模块（根据场景动态加权）</li>
+</ul>
+<p>要求说明每个部分使用 trace 还是 script，以及理由。</p>
+<p><em>提示：考虑计算特性和部署需求</em></p>
+<details>
+<summary>参考答案</summary>
+<p>编译策略：</p>
+<ol>
+<li><strong>ResNet backbone</strong>：使用 <strong>trace</strong>，固定前向传播路径</li>
+<li><strong>检测头主体</strong>：使用 <strong>trace</strong>，卷积和全连接层</li>
+<li><strong>NMS 后处理</strong>：使用 <strong>script</strong>，包含动态循环</li>
+<li><strong>分割头</strong>：使用 <strong>trace</strong>，纯卷积上采样</li>
+<li><strong>深度估计头</strong>：使用 <strong>trace</strong>，固定解码器结构</li>
+<li><strong>融合模块</strong>：使用 <strong>script</strong>，动态加权逻辑</li>
+</ol>
+<p>组合方式：backbone trace 后，各头部独立处理，最后 script 融合。</p>
+</details>
+<p><strong>练习 3.5：自定义算子性能分析</strong>
+某点云体素化算子的两种实现：</p>
+<ul>
+<li>实现 A：纯 Python 循环，处理 10000 个点需要 100ms</li>
+<li>实现 B：自定义 CUDA 算子，处理 10000 个点需要 2ms</li>
+</ul>
+<p>计算：
+a) 加速比是多少？
+b) 若点云有 100000 个点，估算各自用时
+c) 考虑 GPU 内核启动开销约 0.5ms，重新评估小批量（100个点）的性能</p>
+<p><em>提示：注意固定开销的影响</em></p>
+<details>
+<summary>参考答案</summary>
+<p>a) 加速比 = 100ms / 2ms = <strong>50x</strong></p>
+<p>b) 假设线性扩展：</p>
+<ul>
+<li>Python：100ms × 10 = <strong>1000ms</strong></li>
+<li>CUDA：2ms × 10 = <strong>20ms</strong></li>
+</ul>
+<p>c) 100个点的情况：</p>
+<ul>
+<li>Python：100ms / 100 = <strong>1ms</strong></li>
+<li>CUDA：0.5ms（启动）+ 0.02ms（计算）≈ <strong>0.52ms</strong></li>
+<li>此时加速比仅 <strong>1.9x</strong>，固定开销占主导</li>
+</ul>
+<p>结论：CUDA 算子在大批量时优势明显，小批量时开销不可忽略。</p>
+</details>
+<p><strong>练习 3.6：注意力机制内存优化</strong>
+标准注意力的内存占用为 O(N²)，其中 N 是序列长度。若：</p>
+<ul>
+<li>序列长度 N = 2048</li>
+<li>隐藏维度 D = 512  </li>
+<li>批大小 B = 8</li>
+<li>使用 float16</li>
+</ul>
+<p>计算：
+a) 存储 attention scores 需要多少内存？
+b) Flash Attention 将内存降至 O(N)，节省了多少？
+c) 在 V100 (32GB) 上，标准注意力最大能处理多长序列？</p>
+<p><em>提示：float16 占 2 字节</em></p>
+<details>
+<summary>参考答案</summary>
+<p>a) Attention scores 形状：[B, N, N]
+   内存 = 8 × 2048 × 2048 × 2 bytes = <strong>64 MB</strong></p>
+<p>b) Flash Attention O(N) 内存：
+   约 8 × 2048 × 512 × 2 = <strong>16 MB</strong>
+   节省：64 - 16 = <strong>48 MB</strong> (75%节省)</p>
+<p>c) 设最大序列长度为 L：
+   8 × L² × 2 ≤ 32 × 10⁹
+   L² ≤ 2 × 10⁹
+   L ≤ <strong>44721</strong></p>
+<p>实际受其他因素限制，约 <strong>16K-32K</strong></p>
+</details>
+<p><strong>练习 3.7：多模态动态路由设计</strong>
+设计一个 MoE 路由策略，有 8 个专家，每个样本选择 top-2 专家。若批大小为 32，如何优化以下指标：
+a) 负载均衡：每个专家处理的样本数尽量均匀
+b) 批处理效率：相同专家的样本可以批处理
+c) 内存占用：避免所有专家同时激活</p>
+<p><em>提示：考虑容量因子和路由正则化</em></p>
+<details>
+<summary>参考答案</summary>
+<p>优化策略：</p>
+<p>a) <strong>负载均衡</strong>：</p>
+<ul>
+<li>添加负载均衡损失：L_balance = Var(expert_loads)</li>
+<li>设置容量因子：每个专家最多处理 32×2/8×1.25 = 10 个样本</li>
+</ul>
+<p>b) <strong>批处理效率</strong>：</p>
+<ul>
+<li>对路由结果排序，相同专家的样本组成批次</li>
+<li>使用 block-sparse 矩阵乘法</li>
+</ul>
+<p>c) <strong>内存优化</strong>：</p>
+<ul>
+<li>顺序执行：一次只激活 2-3 个专家</li>
+<li>使用激活检查点，只保存路由结果</li>
+<li>专家权重使用 CPU offload</li>
+</ul>
+<p>实现要点：路由概率添加噪声促进探索，使用辅助损失平衡负载。</p>
+</details>
+<p><strong>练习 3.8：编译优化效果评估</strong>
+某具身智能模型优化前后对比：</p>
+<ul>
+<li>原始 PyTorch：延迟 50ms，吞吐量 100 QPS</li>
+<li>TorchScript：延迟 30ms，吞吐量 150 QPS  </li>
+<li>
+<ul>
+<li>算子融合：延迟 25ms，吞吐量 180 QPS</li>
+</ul>
+</li>
+<li>
+<ul>
+<li>量化 (INT8)：延迟 15ms，吞吐量 300 QPS</li>
+</ul>
+</li>
+</ul>
+<p>问：若需要满足 20ms 延迟约束，处理 10000 请求/秒的负载，需要多少个模型实例？</p>
+<p><em>提示：考虑延迟和吞吐量约束</em></p>
+<details>
+<summary>参考答案</summary>
+<p>分析各版本：</p>
+<ol>
+<li>
+<p><strong>原始 PyTorch</strong>：50ms &gt; 20ms，不满足延迟约束</p>
+</li>
+<li>
+<p><strong>TorchScript</strong>：30ms &gt; 20ms，不满足延迟约束</p>
+</li>
+<li>
+<p><strong>TorchScript + 融合</strong>：25ms &gt; 20ms，不满足延迟约束</p>
+</li>
+<li>
+<p><strong>TorchScript + 融合 + 量化</strong>：
+   - 延迟 15ms &lt; 20ms ✓
+   - 单实例吞吐量：300 QPS
+   - 需要实例数：10000 / 300 = <strong>34 个实例</strong></p>
+</li>
+</ol>
+<p>结论：需要使用量化版本，部署 34 个实例。</p>
+</details>
+<h2 id="_6">常见陷阱与错误</h2>
+<h3 id="1-trace">1. Trace 模式的隐式固化</h3>
+<p><strong>问题</strong>：trace 会将所有动态行为固化为静态路径</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：条件分支被固化</span>
+<span class="n">traced_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">jit</span><span class="o">.</span><span class="n">trace</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">example_input</span><span class="p">)</span>
+<span class="c1"># 不同条件的输入会得到错误结果</span>
+</code></pre></div>
+
+<p><strong>解决</strong>：对包含控制流的模块使用 script</p>
+<h3 id="2">2. 类型推断失败</h3>
+<p><strong>问题</strong>：TorchScript 无法推断复杂的类型</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：返回类型不明确</span>
+<span class="k">def</span> <span class="nf">process</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">x</span><span class="p">,</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># 类型不一致</span>
+</code></pre></div>
+
+<p><strong>解决</strong>：使用 Optional 类型和一致的返回类型</p>
+<h3 id="3-python">3. Python 特性不支持</h3>
+<p><strong>问题</strong>：并非所有 Python 特性都被支持</p>
+<ul>
+<li>不支持：yield、async/await、大部分内置库</li>
+<li>受限：字符串操作、复杂数据结构
+<strong>解决</strong>：简化代码逻辑，使用支持的操作</li>
+</ul>
+<h3 id="4">4. 原地操作的陷阱</h3>
+<p><strong>问题</strong>：某些原地操作会破坏自动微分</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 危险：原地修改可能导致梯度错误</span>
+<span class="n">x</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># 可能有问题</span>
+</code></pre></div>
+
+<p><strong>解决</strong>：使用 torch.where 等函数式操作</p>
+<h3 id="5">5. 动态形状的性能退化</h3>
+<p><strong>问题</strong>：过度动态的形状导致无法优化
+<strong>解决</strong>：使用形状特化，为常见形状创建专门版本</p>
+<h3 id="6">6. 自定义算子的版本兼容</h3>
+<p><strong>问题</strong>：C++ 扩展可能与 PyTorch 版本不兼容
+<strong>解决</strong>：使用条件编译，测试多版本兼容性</p>
+<h3 id="7">7. 递归深度溢出</h3>
+<p><strong>问题</strong>：默认递归限制可能不够
+<strong>解决</strong>：转换为迭代或增加递归深度限制</p>
+<h3 id="8">8. 混合精度的数值问题</h3>
+<p><strong>问题</strong>：某些操作在低精度下不稳定
+<strong>解决</strong>：关键操作保持 FP32，使用自动混合精度</p>
+<h2 id="_7">最佳实践检查清单</h2>
+<h3 id="_8">设计阶段</h3>
+<ul>
+<li>[ ] 识别模型中的动态和静态部分</li>
+<li>[ ] 确定 trace vs script 的边界</li>
+<li>[ ] 评估控制流的必要性</li>
+<li>[ ] 规划类型注解策略</li>
+</ul>
+<h3 id="_9">实现阶段</h3>
+<ul>
+<li>[ ] 为所有函数参数添加类型注解</li>
+<li>[ ] 避免使用不支持的 Python 特性</li>
+<li>[ ] 优先使用向量化操作而非循环</li>
+<li>[ ] 测试不同输入形状的正确性</li>
+</ul>
+<h3 id="_10">优化阶段</h3>
+<ul>
+<li>[ ] 识别可融合的算子序列</li>
+<li>[ ] 评估自定义算子的必要性</li>
+<li>[ ] 配置合适的并行策略</li>
+<li>[ ] 测试量化对精度的影响</li>
+</ul>
+<h3 id="_11">部署阶段</h3>
+<ul>
+<li>[ ] 验证序列化模型的正确性</li>
+<li>[ ] 测试边界条件和异常输入</li>
+<li>[ ] 监控内存使用和泄漏</li>
+<li>[ ] 准备回滚方案</li>
+</ul>
+<h3 id="_12">性能调优</h3>
+<ul>
+<li>[ ] 使用 Profiler 识别瓶颈</li>
+<li>[ ] 比较不同批大小的性能</li>
+<li>[ ] 评估预热（warm-up）的影响</li>
+<li>[ ] 测试多线程/多流并发</li>
+</ul>
+<h3 id="_13">维护阶段</h3>
+<ul>
+<li>[ ] 记录编译配置和依赖</li>
+<li>[ ] 建立性能基准测试</li>
+<li>[ ] 监控生产环境指标</li>
+<li>[ ] 定期更新和优化</li>
+</ul>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter2.html" class="nav-link prev">← 第二章：torch.compile 深度解析</a><a href="chapter4.html" class="nav-link next">第四章：图断裂与重编译策略 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

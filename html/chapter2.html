@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第二章：torch.compile 深度解析</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">PyTorch Compile/JIT 高级教程：自动驾驶与具身智能应用</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第一章：PyTorch 编译技术栈概览</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第二章：torch.compile 深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第三章：TorchScript 与图模式编程</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第四章：图断裂与重编译策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第五章：自定义算子与内核优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第六章：模型量化与混合精度</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第七章：部署与运行时优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第八章：性能分析与调试</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第九章：高级主题与前沿技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第十章：综合项目实战</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="torchcompile">第二章：torch.compile 深度解析</h1>
+<h2 id="_1">开篇导读</h2>
+<p>在自动驾驶和具身智能系统中，模型推理性能直接决定了系统的响应速度和安全性。一个典型的自动驾驶感知系统需要在 100ms 内完成从传感器数据到决策输出的全流程，其中深度学习模型推理往往占据 60-80% 的时间。torch.compile 作为 PyTorch 2.0 的核心特性，通过即时编译技术可以将模型推理速度提升 2-10 倍，是实现实时推理的关键技术。</p>
+<p>本章将深入剖析 torch.compile 的工作原理、优化策略和实践技巧。我们将通过视觉 Transformer 这一在自动驾驶中广泛应用的模型架构，展示如何通过编译优化实现生产级别的推理性能。</p>
+<h2 id="21-torchcompile">2.1 torch.compile 核心架构</h2>
+<h3 id="211">2.1.1 三层架构设计</h3>
+<p>torch.compile 采用了创新的三层架构设计，每一层负责不同的优化任务。这种分层设计使得每个组件可以独立演进，同时保持整体的协调性。</p>
+<div class="codehilite"><pre><span></span><code><span class="n">Python</span><span class="w"> </span><span class="n">代码</span>
+<span class="w">    </span><span class="err">↓</span>
+<span class="o">[</span><span class="n">TorchDynamo</span><span class="o">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">字节码级别的图捕获</span>
+<span class="w">    </span><span class="err">↓</span>
+<span class="o">[</span><span class="n">AOTAutograd</span><span class="o">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">前向和反向图的联合优化</span>
+<span class="w">    </span><span class="err">↓</span>
+<span class="o">[</span><span class="n">Inductor</span><span class="o">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">生成优化的机器代码</span>
+<span class="w">    </span><span class="err">↓</span>
+<span class="n">优化后的可执行代码</span>
+</code></pre></div>
+
+<p><strong>TorchDynamo 层</strong>：这是 torch.compile 的入口，通过 Python 字节码分析技术捕获 PyTorch 操作并构建计算图。TorchDynamo 的核心创新在于其"动态"特性——它在 Python 解释器执行过程中动态地捕获和编译代码，而不需要修改源代码。</p>
+<p>与传统的 tracing 机制相比，Dynamo 具有显著优势：</p>
+<ul>
+<li><strong>字节码级拦截</strong>：在 CPython 的字节码执行层面工作，可以捕获几乎所有 Python 语义</li>
+<li><strong>惰性编译</strong>：只编译实际执行的代码路径，避免不必要的编译开销</li>
+<li><strong>增量式图构建</strong>：遇到无法编译的操作时，可以部分编译，其余部分回退到解释执行</li>
+<li><strong>Guards 机制</strong>：通过守卫条件确保编译代码的正确性，当条件不满足时触发重编译</li>
+</ul>
+<p>Dynamo 的工作流程可以概括为：</p>
+<ol>
+<li>拦截 Python 函数的字节码执行</li>
+<li>分析字节码指令，识别 PyTorch 操作</li>
+<li>构建 FX 图（一种中间表示）</li>
+<li>应用图级别的优化传递</li>
+<li>将优化后的图传递给下一层</li>
+</ol>
+<p><strong>AOTAutograd 层</strong>：负责自动微分图的 Ahead-of-Time 编译。这一层的设计目标是在训练时就确定前向和反向传播的完整计算图，从而实现更激进的优化。</p>
+<p>AOTAutograd 的关键技术包括：</p>
+<ul>
+<li><strong>联合图构建</strong>：同时考虑前向和反向传播，识别可以共享的计算</li>
+<li><strong>激活值重计算</strong>：智能决定哪些中间结果需要保存，哪些可以重新计算</li>
+<li><strong>内存高效的反向传播</strong>：通过重新排序操作减少峰值内存使用</li>
+<li><strong>自定义反向传播规则</strong>：支持用户定义的高效梯度计算</li>
+</ul>
+<p>在自动驾驶场景中，这一层特别重要，因为：</p>
+<ul>
+<li>训练大规模感知模型时，激活值内存是主要瓶颈</li>
+<li>边缘设备部署需要最小化内存占用</li>
+<li>某些操作（如 NMS）需要自定义梯度</li>
+</ul>
+<p><strong>Inductor 层</strong>：默认的代码生成后端，将计算图转换为高效的机器代码。Inductor 的设计哲学是"生成人类可读的高性能代码"。</p>
+<p>Inductor 的优化策略包括：</p>
+<ul>
+<li><strong>Triton 代码生成</strong>：对 GPU 生成 Triton 语言代码，利用其自动调优能力</li>
+<li><strong>循环优化</strong>：包括循环融合、循环分块、循环展开等经典编译器优化</li>
+<li><strong>内存访问优化</strong>：通过数据布局变换减少 cache miss</li>
+<li><strong>向量化</strong>：利用 SIMD 指令集加速计算</li>
+<li><strong>并行化</strong>：自动识别并行机会，生成多线程代码</li>
+</ul>
+<h3 id="212">2.1.2 编译流程详解</h3>
+<p>当我们调用 <code>torch.compile(model)</code> 时，实际发生了什么？让我们深入了解这个复杂而精妙的过程。</p>
+<p><strong>第一次调用（冷启动）</strong>：</p>
+<ol>
+<li><strong>函数包装</strong>：torch.compile 返回一个 OptimizedModule 对象，它包装了原始模型</li>
+<li><strong>字节码插桩</strong>：当调用 forward 方法时，Dynamo 在 Python 的 frame evaluation 层插入钩子</li>
+<li><strong>增量图构建</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>原始字节码流
+    ↓
+[Dynamo 拦截器]
+    ↓
+分析每条字节码指令
+    ↓
+识别 PyTorch 操作 → 添加到 FX 图
+识别 Python 控制流 → 创建 Guards
+遇到不支持的操作 → 标记图断裂点
+    ↓
+完整的 FX 计算图（可能包含多个子图）
+</code></pre></div>
+
+<ol start="4">
+<li>
+<p><strong>Guards 生成</strong>：Dynamo 为每个编译图生成一组守卫条件
+   - 张量形状守卫：<code>x.shape[0] == 32</code>
+   - 数据类型守卫：<code>x.dtype == torch.float32</code>
+   - 设备守卫：<code>x.device == 'cuda:0'</code>
+   - 常量值守卫：<code>training == False</code></p>
+</li>
+<li>
+<p><strong>图优化传递</strong>：在 FX 图上应用一系列优化
+   - 死代码消除
+   - 常量折叠
+   - 公共子表达式消除
+   - 操作重排序</p>
+</li>
+<li>
+<p><strong>后端编译</strong>：将优化后的图传递给选定的后端
+   - Inductor：生成 Triton/C++ 代码
+   - CUDAGraphs：记录 CUDA 命令序列
+   - ONNX：导出 ONNX 图</p>
+</li>
+</ol>
+<p><strong>后续调用（热路径）</strong>：</p>
+<div class="codehilite"><pre><span></span><code>输入张量
+    ↓
+[Guards 检查] ← 缓存的守卫条件
+    ↓
+  匹配？
+  ├─是→ 执行编译后的代码（快速路径）
+  └─否→ 重新进入 Dynamo
+        ├─形状变化但拓扑相同 → 特化新版本
+        └─控制流变化 → 完全重编译
+</code></pre></div>
+
+<p><strong>编译缓存机制</strong>：</p>
+<p>torch.compile 维护一个多级缓存系统：</p>
+<ul>
+<li><strong>L1 缓存</strong>：基于 Guards 的快速查找表</li>
+<li><strong>L2 缓存</strong>：基于符号形状的泛化版本</li>
+<li><strong>L3 缓存</strong>：持久化到磁盘的编译结果</li>
+</ul>
+<h3 id="213-torchscript">2.1.3 与 TorchScript 的区别</h3>
+<p>torch.compile 和 TorchScript 都是 PyTorch 的编译技术，但设计理念和实现方式有本质区别。理解这些区别对于选择合适的技术至关重要。</p>
+<p>| 特性 | torch.compile | TorchScript |</p>
+<table>
+<thead>
+<tr>
+<th>特性</th>
+<th>torch.compile</th>
+<th>TorchScript</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Python 兼容性</strong></td>
+<td>原生支持全部 Python</td>
+<td>TorchScript 语言子集</td>
+</tr>
+<tr>
+<td><strong>编译时机</strong></td>
+<td>JIT (首次运行时)</td>
+<td>AOT (提前编译)</td>
+</tr>
+<tr>
+<td><strong>动态行为</strong></td>
+<td>自动处理，按需重编译</td>
+<td>需要类型标注和特殊处理</td>
+</tr>
+<tr>
+<td><strong>部署方式</strong></td>
+<td>需要 Python 运行时</td>
+<td>独立 C++ 运行时</td>
+</tr>
+<tr>
+<td><strong>优化程度</strong></td>
+<td>更激进，持续改进</td>
+<td>相对保守，稳定</td>
+</tr>
+<tr>
+<td><strong>调试体验</strong></td>
+<td>保留 Python 语义</td>
+<td>需要特殊调试工具</td>
+</tr>
+<tr>
+<td><strong>图表示</strong></td>
+<td>FX 图（Python native）</td>
+<td>TorchScript IR</td>
+</tr>
+<tr>
+<td><strong>第三方库</strong></td>
+<td>大部分兼容</td>
+<td>仅限 TorchScript 操作</td>
+</tr>
+</tbody>
+</table>
+<p><strong>选择建议</strong>：</p>
+<ul>
+<li><strong>使用 torch.compile</strong>：</li>
+<li>开发和实验阶段</li>
+<li>需要 Python 生态系统</li>
+<li>模型包含复杂的动态逻辑</li>
+<li>
+<p>追求最新的优化技术</p>
+</li>
+<li>
+<p><strong>使用 TorchScript</strong>：</p>
+</li>
+<li>生产环境部署</li>
+<li>需要 C++ 独立运行</li>
+<li>跨语言集成（Java, C#）</li>
+<li>模型结构相对固定</li>
+</ul>
+<p>在自动驾驶场景中，通常采用混合策略：</p>
+<ul>
+<li>感知模型的核心部分使用 TorchScript 部署到车端</li>
+<li>实验性功能使用 torch.compile 快速迭代</li>
+<li>云端训练使用 torch.compile 加速</li>
+</ul>
+<h2 id="22">2.2 编译模式与后端选择</h2>
+<h3 id="221">2.2.1 三种编译模式</h3>
+<p>torch.compile 提供三种预设的编译模式，每种模式代表了编译时间、运行性能和灵活性之间的不同权衡。理解这些模式的内部机制对于做出正确选择至关重要。</p>
+<p><strong>default 模式</strong>：平衡编译时间和运行性能</p>
+<div class="codehilite"><pre><span></span><code><span class="n">compiled_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;default&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>default 模式采用启发式策略，在合理的编译时间内获得良好的性能提升：</p>
+<ul>
+<li><strong>编译策略</strong>：</li>
+<li>选择性内联：只内联小函数和热点代码</li>
+<li>基础算子融合：相邻的 element-wise 操作</li>
+<li>标准内存优化：基本的内存重用</li>
+<li>
+<p>有限的自动调优：使用预设的内核配置</p>
+</li>
+<li>
+<p><strong>性能特征</strong>：</p>
+</li>
+<li>编译时间：5-30秒（取决于模型复杂度）</li>
+<li>性能提升：1.5-3x</li>
+<li>
+<p>内存开销：适中</p>
+</li>
+<li>
+<p><strong>适用场景</strong>：</p>
+</li>
+<li>开发和调试阶段</li>
+<li>中等规模模型（&lt;1B 参数）</li>
+<li>需要快速迭代的实验</li>
+</ul>
+<p><strong>reduce-overhead 模式</strong>：最小化 Python 和 CUDA 开销</p>
+<div class="codehilite"><pre><span></span><code><span class="n">compiled_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;reduce-overhead&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>reduce-overhead 模式专注于消除框架开销，特别适合延迟敏感的场景：</p>
+<ul>
+<li><strong>核心技术</strong>：</li>
+<li><strong>CUDA Graphs</strong>：将整个前向传播记录为单个 CUDA Graph</li>
+<li><strong>Python bypass</strong>：生成的代码直接调用 C++ 扩展</li>
+<li><strong>静态内存分配</strong>：预分配所有中间张量</li>
+<li>
+<p><strong>内核启动批处理</strong>：合并多个小内核为一个大内核</p>
+</li>
+<li>
+<p><strong>实现细节</strong>：</p>
+</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">第一次执行</span><span class="err">：</span>
+<span class="p">[</span><span class="n">Python</span><span class="p">]</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="n">Graph</span><span class="w"> </span><span class="n">Recording</span><span class="p">]</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="n">CUDA</span><span class="w"> </span><span class="n">Graph</span><span class="p">]</span>
+
+<span class="n">后续执行</span><span class="err">：</span>
+<span class="p">[</span><span class="n">Python</span><span class="p">]</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="n">Graph</span><span class="w"> </span><span class="n">Replay</span><span class="p">]</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">极低开销</span>
+</code></pre></div>
+
+<ul>
+<li><strong>限制条件</strong>：</li>
+<li>要求静态形状（动态形状会导致失败）</li>
+<li>不支持 CPU-GPU 同步操作</li>
+<li>
+<p>内存使用模式必须固定</p>
+</li>
+<li>
+<p><strong>适用场景</strong>：</p>
+</li>
+<li>实时推理服务</li>
+<li>小批量、高频调用</li>
+<li>固定输入尺寸的生产环境</li>
+</ul>
+<p><strong>max-autotune 模式</strong>：极致性能优化</p>
+<div class="codehilite"><pre><span></span><code><span class="n">compiled_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;max-autotune&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>max-autotune 模式不惜编译代价追求最佳运行性能：</p>
+<ul>
+<li><strong>优化技术</strong>：</li>
+<li><strong>穷举式调优</strong>：对每个算子尝试数百种配置</li>
+<li><strong>Profile-guided 优化</strong>：基于实际运行数据优化</li>
+<li><strong>激进的融合</strong>：跨越多个操作的大范围融合</li>
+<li>
+<p><strong>特化代码生成</strong>：为特定硬件生成定制代码</p>
+</li>
+<li>
+<p><strong>自动调优过程</strong>：</p>
+</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>对于每个矩阵乘法：
+
+1. 生成候选配置（block size, tile size, etc）
+2. 编译多个版本
+3. 基准测试每个版本
+4. 选择最快的实现
+</code></pre></div>
+
+<ul>
+<li><strong>性能特征</strong>：</li>
+<li>编译时间：数分钟到数小时</li>
+<li>性能提升：2-10x（高度依赖模型）</li>
+<li>
+<p>生成代码大小：可能很大（GB级别）</p>
+</li>
+<li>
+<p><strong>适用场景</strong>：</p>
+</li>
+<li>最终生产部署</li>
+<li>大规模批处理</li>
+<li>对延迟要求极高的关键路径</li>
+</ul>
+<h3 id="222">2.2.2 后端选择策略</h3>
+<p>torch.compile 支持多种编译后端，每种后端针对特定的硬件和使用场景进行了优化。选择合适的后端是获得最佳性能的关键。</p>
+<p><strong>Inductor（默认）</strong>：PyTorch 原生的代码生成后端</p>
+<p>Inductor 是 torch.compile 的核心后端，提供了最全面的优化能力：</p>
+<ul>
+<li><strong>技术特点</strong>：</li>
+<li>生成 OpenAI Triton 代码（GPU）或 C++/OpenMP 代码（CPU）</li>
+<li>支持自动向量化和并行化</li>
+<li>内置大量优化 passes</li>
+<li>
+<p>与 PyTorch 生态深度集成</p>
+</li>
+<li>
+<p><strong>Triton 代码生成示例</strong>：</p>
+</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">原始</span><span class="w"> </span><span class="n">PyTorch</span><span class="err">：</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">torch</span><span class="p">.</span><span class="n">relu</span><span class="p">(</span><span class="n">torch</span><span class="p">.</span><span class="n">mm</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">)</span>
+
+<span class="n">生成的</span><span class="w"> </span><span class="n">Triton</span><span class="w"> </span><span class="n">kernel</span><span class="err">（</span><span class="n">简化</span><span class="err">）：</span>
+<span class="nv">@triton</span><span class="p">.</span><span class="n">jit</span>
+<span class="n">def</span><span class="w"> </span><span class="n">fused_matmul_add_relu</span><span class="p">(</span><span class="n">a_ptr</span><span class="p">,</span><span class="w"> </span><span class="n">b_ptr</span><span class="p">,</span><span class="w"> </span><span class="n">c_ptr</span><span class="p">,</span><span class="w"> </span><span class="n">out_ptr</span><span class="p">,</span><span class="w"> </span><span class="p">...)</span><span class="err">:</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">融合的矩阵乘法</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">加法</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">ReLU</span>
+<span class="w">    </span><span class="err">#</span><span class="w"> </span><span class="n">单次内存访问完成三个操作</span>
+</code></pre></div>
+
+<ul>
+<li><strong>优势</strong>：</li>
+<li>最新的优化技术</li>
+<li>持续更新和改进</li>
+<li>支持自定义算子</li>
+<li>调试信息完整</li>
+</ul>
+<p><strong>CUDAGraphs</strong>：CUDA 命令流记录与重放</p>
+<p>CUDAGraphs 通过记录和重放 GPU 命令流来消除 CPU 开销：</p>
+<ul>
+<li><strong>工作原理</strong>：</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>记录阶段：
+CPU 命令 → CUDA API → GPU 命令队列 → 记录为 Graph
+
+重放阶段：
+单个 API 调用 → 整个 Graph 执行 → 极低延迟
+</code></pre></div>
+
+<ul>
+<li><strong>性能特征</strong>：</li>
+<li>CPU 开销：接近零（单次 cudaGraphLaunch）</li>
+<li>GPU 执行：与原始相同</li>
+<li>
+<p>内存模式：完全静态</p>
+</li>
+<li>
+<p><strong>使用限制</strong>：</p>
+</li>
+<li>不支持动态形状</li>
+<li>不支持 CPU-GPU 同步</li>
+<li>不支持条件执行</li>
+<li>内存分配必须固定</li>
+</ul>
+<p><strong>ONNX Runtime</strong>：跨平台优化执行引擎</p>
+<p>ONNX Runtime 提供了跨硬件平台的优化能力：</p>
+<ul>
+<li><strong>执行提供者（Execution Providers）</strong>：</li>
+<li>CUDA：NVIDIA GPU 优化</li>
+<li>TensorRT：深度优化的推理</li>
+<li>DirectML：Windows 平台加速</li>
+<li>
+<p>OpenVINO：Intel 硬件优化</p>
+</li>
+<li>
+<p><strong>优化特点</strong>：</p>
+</li>
+<li>图级别优化：常量折叠、算子融合</li>
+<li>内核选择：自动选择最优实现</li>
+<li>内存优化：共享内存缓冲区</li>
+<li>
+<p>量化支持：INT8/INT4 推理</p>
+</li>
+<li>
+<p><strong>适用场景</strong>：</p>
+</li>
+<li>跨平台部署</li>
+<li>与其他框架互操作</li>
+<li>需要 TensorRT 优化</li>
+<li>混合精度推理</li>
+</ul>
+<p><strong>IPEX（Intel Extension for PyTorch）</strong>：Intel 硬件专属优化</p>
+<p>IPEX 为 Intel CPU 和 GPU 提供深度优化：</p>
+<ul>
+<li><strong>CPU 优化</strong>：</li>
+<li>AVX-512/AMX 指令集利用</li>
+<li>oneDNN 库集成</li>
+<li>NUMA 感知的内存分配</li>
+<li>
+<p>INT8/BF16 量化</p>
+</li>
+<li>
+<p><strong>GPU 优化（Intel Arc/Xe）</strong>：</p>
+</li>
+<li>XMX 引擎加速</li>
+<li>自动混合精度</li>
+<li>
+<p>图优化和融合</p>
+</li>
+<li>
+<p><strong>自动驾驶相关特性</strong>：</p>
+</li>
+<li>低精度推理（INT8）</li>
+<li>动态量化</li>
+<li>稀疏性支持</li>
+<li>多流并发</li>
+</ul>
+<h3 id="223">2.2.3 自动驾驶场景的选择建议</h3>
+<p>自动驾驶系统的不同组件有着迥异的性能需求，需要针对性地选择编译配置：</p>
+<p><strong>感知模型（相机、激光雷达）</strong>：</p>
+<p>感知模型处理传感器原始数据，要求极低延迟和确定性：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 相机目标检测模型</span>
+<span class="n">perception_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;reduce-overhead&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;cudagraphs&quot;</span><span class="p">,</span>
+    <span class="n">fullgraph</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;shape_padding&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># 对齐到硬件友好的尺寸</span>
+        <span class="s2">&quot;triton.cudagraphs&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">&quot;triton.cudagraph_trees&quot;</span><span class="p">:</span> <span class="kc">True</span>  <span class="c1"># 支持有限的动态性</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1"># 配置说明：</span>
+<span class="c1"># - reduce-overhead: 最小化框架开销</span>
+<span class="c1"># - cudagraphs: 消除 CPU-GPU 交互延迟</span>
+<span class="c1"># - fullgraph: 确保没有图断裂</span>
+<span class="c1"># - shape_padding: 优化内存访问模式</span>
+</code></pre></div>
+
+<p><strong>规划决策网络</strong>：</p>
+<p>规划网络需要处理可变长度的轨迹和动态场景：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 轨迹规划网络</span>
+<span class="n">planning_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span> 
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;default&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;inductor&quot;</span><span class="p">,</span>
+    <span class="n">dynamic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="c1"># 支持动态输入</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;max_autotune_gemm&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># 优化矩阵运算</span>
+        <span class="s2">&quot;epilogue_fusion&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>    <span class="c1"># 融合后处理操作</span>
+        <span class="s2">&quot;coordinate_descent_tuning&quot;</span><span class="p">:</span> <span class="kc">True</span>  <span class="c1"># 协同优化</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1"># 配置说明：</span>
+<span class="c1"># - dynamic=True: 处理可变数量的障碍物和路径点</span>
+<span class="c1"># - inductor: 灵活处理动态图</span>
+<span class="c1"># - max_autotune_gemm: Transformer 中的注意力优化</span>
+</code></pre></div>
+
+<p><strong>边缘部署模型</strong>：</p>
+<p>车端 ECU 资源受限，需要激进的优化：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 边缘轻量级模型</span>
+<span class="n">edge_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;max-autotune&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;ipex&quot;</span><span class="p">,</span>  <span class="c1"># Intel CPU 优化</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;int8&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># INT8 量化</span>
+        <span class="s2">&quot;freeze&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># 冻结权重到代码</span>
+        <span class="s2">&quot;cpp_wrapper&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># 生成 C++ 包装</span>
+        <span class="s2">&quot;aot_inductor&quot;</span><span class="p">:</span> <span class="kc">True</span>  <span class="c1"># AOT 编译</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1"># 部署配置：</span>
+<span class="c1"># - INT8 量化减少内存带宽</span>
+<span class="c1"># - 权重冻结避免运行时加载</span>
+<span class="c1"># - C++ 包装便于集成</span>
+<span class="c1"># - AOT 编译消除 JIT 开销</span>
+</code></pre></div>
+
+<p><strong>多模态融合网络</strong>：</p>
+<p>融合相机、激光雷达、毫米波雷达的复杂网络：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 多模态融合模型</span>
+<span class="n">fusion_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;default&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;inductor&quot;</span><span class="p">,</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;joint_graph&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># 跨模态图优化</span>
+        <span class="s2">&quot;layout_optimization&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># 自动选择内存布局</span>
+        <span class="s2">&quot;pattern_matcher&quot;</span><span class="p">:</span> <span class="kc">True</span>  <span class="c1"># 模式匹配优化</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<h2 id="23-symbolic-shapes">2.3 动态形状处理与 Symbolic Shapes</h2>
+<h3 id="231">2.3.1 动态形状的挑战</h3>
+<p>在实际的自动驾驶系统中，输入张量的形状经常变化：</p>
+<ul>
+<li>检测到的目标数量不固定（N 个 bounding boxes）</li>
+<li>点云数据的点数随场景变化（10k-100k 点）</li>
+<li>可变长度的轨迹序列（T 个时间步）</li>
+</ul>
+<p>传统的编译器优化依赖于静态形状假设，动态形状会导致：</p>
+<ol>
+<li><strong>重编译开销</strong>：每个新形状触发完整的重编译</li>
+<li><strong>缓存爆炸</strong>：存储大量编译后的版本</li>
+<li><strong>优化受限</strong>：无法进行依赖形状的优化</li>
+</ol>
+<h3 id="232-symbolic-shapes">2.3.2 Symbolic Shapes 机制</h3>
+<p>PyTorch 2.0 引入了符号形状（Symbolic Shapes）来解决这一问题：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 启用符号形状</span>
+<span class="n">compiled_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">dynamic</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># 符号形状的内部表示</span>
+<span class="c1"># 假设输入形状为 [B, 3, H, W]</span>
+<span class="c1"># 编译器会创建符号变量：</span>
+<span class="c1"># s0 = B (batch size)</span>
+<span class="c1"># s1 = H (height)  </span>
+<span class="c1"># s2 = W (width)</span>
+<span class="c1"># 固定维度直接使用常量 3</span>
+</code></pre></div>
+
+<p><strong>符号推导规则</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="gh">#</span> 卷积操作的符号推导
+Input: [s0, 3, s1, s2]
+Conv2d(3, 64, kernel_size=3, padding=1)
+Output: [s0, 64, s1, s2]  # padding=1 保持形状
+
+<span class="gh">#</span> 池化操作的符号推导  
+Input: [s0, 64, s1, s2]
+MaxPool2d(kernel_size=2)
+Output: [s0, 64, s1//2, s2//2]  # 符号除法
+</code></pre></div>
+
+<h3 id="233">2.3.3 形状专门化策略</h3>
+<p>torch.compile 采用智能的形状专门化策略：</p>
+<p><strong>1. 形状桶（Shape Buckets）</strong>：
+将相近的形状分组，共享编译结果</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 自动将形状分桶</span>
+<span class="c1"># [1, 3, 224, 224] → Bucket A</span>
+<span class="c1"># [1, 3, 256, 256] → Bucket A (相近形状)</span>
+<span class="c1"># [8, 3, 512, 512] → Bucket B (差异较大)</span>
+</code></pre></div>
+
+<p><strong>2. 维度专门化</strong>：
+只对关键维度进行专门化</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 批次维度通常动态，空间维度固定</span>
+<span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">dynamic</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;batch&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;spatial&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+<span class="k">def</span> <span class="nf">process_images</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="c1"># x.shape = [batch, 3, 224, 224]</span>
+    <span class="c1"># batch 是符号，224 是常量</span>
+    <span class="k">return</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>3. 范围约束</strong>：
+为符号变量添加取值范围</p>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span> <span class="nn">torch._dynamo</span> <span class="kn">import</span> <span class="n">mark_dynamic</span>
+
+<span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+    <span class="n">batch_size</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="c1"># 告诉编译器 batch_size 在 1-32 之间</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">_dynamo</span><span class="o">.</span><span class="n">mark_dynamic</span><span class="p">(</span><span class="n">batch_size</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
+    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">process</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="234">2.3.4 实战：处理可变目标数量</h3>
+<p>自动驾驶中的目标检测输出具有高度动态性：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">DynamicNMS</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">scores</span><span class="p">):</span>
+        <span class="c1"># boxes: [N, 4], N 是检测框数量（动态）</span>
+        <span class="c1"># scores: [N]</span>
+
+        <span class="c1"># 使用符号形状处理</span>
+        <span class="n">N</span> <span class="o">=</span> <span class="n">boxes</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="c1"># 条件筛选（保留高分框）</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">scores</span> <span class="o">&gt;</span> <span class="mf">0.5</span>
+        <span class="n">filtered_boxes</span> <span class="o">=</span> <span class="n">boxes</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>  <span class="c1"># 输出形状动态</span>
+
+        <span class="c1"># NMS 后处理</span>
+        <span class="n">keep_indices</span> <span class="o">=</span> <span class="n">torchvision</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">nms</span><span class="p">(</span>
+            <span class="n">filtered_boxes</span><span class="p">,</span> 
+            <span class="n">scores</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span>
+            <span class="n">iou_threshold</span><span class="o">=</span><span class="mf">0.5</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 输出数量不定</span>
+        <span class="k">return</span> <span class="n">filtered_boxes</span><span class="p">[</span><span class="n">keep_indices</span><span class="p">]</span>
+
+<span class="c1"># 编译时的处理</span>
+<span class="n">nms_module</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">DynamicNMS</span><span class="p">(),</span>
+    <span class="n">dynamic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="c1"># 启用动态形状</span>
+    <span class="n">fullgraph</span><span class="o">=</span><span class="kc">False</span>  <span class="c1"># 允许图断裂</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<h2 id="24">2.4 图优化技术</h2>
+<h3 id="241-operator-fusion">2.4.1 算子融合（Operator Fusion）</h3>
+<p>算子融合是 torch.compile 最重要的优化之一，通过将多个操作合并为单个内核来减少内存访问：</p>
+<p><strong>垂直融合（Pointwise Fusion）</strong>：</p>
+<div class="codehilite"><pre><span></span><code># 融合前：3 次内存往返
+x → ReLU → x1 → Dropout → x2 → LayerNorm → y
+
+# 融合后：1 次内存往返  
+x → [ReLU+Dropout+LayerNorm] → y
+</code></pre></div>
+
+<p><strong>水平融合（Horizontal Fusion）</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="gh">#</span> 融合前：多个独立的小矩阵乘法
+q = x @ W_q  # [B, L, D] @ [D, D]
+k = x @ W_k  # [B, L, D] @ [D, D]  
+v = x @ W_v  # [B, L, D] @ [D, D]
+
+<span class="gh">#</span> 融合后：一个大矩阵乘法
+qkv = x @ W_qkv  # [B, L, D] @ [D, 3*D]
+q, k, v = qkv.chunk(3, dim=-1)
+</code></pre></div>
+
+<p><strong>实际案例：Multi-Head Attention 优化</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 原始实现</span>
+<span class="k">class</span> <span class="nc">NaiveAttention</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">):</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">scores</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d_k</span><span class="p">)</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+<span class="c1"># 编译后自动融合为 Flash Attention 风格的实现</span>
+<span class="c1"># 减少 HBM 访问，提升 2-4x 性能</span>
+</code></pre></div>
+
+<h3 id="242">2.4.2 内存规划与重用</h3>
+<p>torch.compile 通过静态内存规划显著减少显存使用：</p>
+<p><strong>内存池化</strong>：</p>
+<div class="codehilite"><pre><span></span><code># 编译前：每个中间结果分配新内存
+x1 = conv1(x)     # 分配 10MB
+x2 = relu(x1)     # 分配 10MB
+x3 = conv2(x2)    # 分配 20MB
+# 总计：40MB
+
+# 编译后：重用内存缓冲区
+buffer1 = allocate(20MB)  # 最大需求
+x1 = conv1(x) → buffer1[0:10MB]
+x2 = relu(x1) → buffer1[0:10MB]  # 原地操作
+x3 = conv2(x2) → buffer1[0:20MB]  # 重用
+# 总计：20MB
+</code></pre></div>
+
+<p><strong>布局优化</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 自动选择最优内存布局</span>
+<span class="c1"># NCHW vs NHWC，根据硬件自动决定</span>
+<span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span>
+<span class="k">def</span> <span class="nf">optimized_conv</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+    <span class="c1"># 在 GPU 上可能转为 NHWC（Tensor Cores）</span>
+    <span class="c1"># 在 CPU 上保持 NCHW（向量化）</span>
+    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv_layers</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="243">2.4.3 常量折叠与死代码消除</h3>
+<p>编译时计算常量表达式，移除无用代码：</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span>
+<span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">training</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="c1"># 常量折叠</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">768</span><span class="p">)</span>  <span class="c1"># 编译时计算</span>
+
+    <span class="c1"># 死代码消除</span>
+    <span class="k">if</span> <span class="n">training</span><span class="p">:</span>  <span class="c1"># 推理时这个分支被完全移除</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dropout</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="c1"># 常量传播</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">512</span><span class="p">:</span>  <span class="c1"># 编译时已知，分支消除</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">special_process</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x</span> <span class="o">*</span> <span class="n">scale</span>
+</code></pre></div>
+
+<h2 id="25-vision-transformer">2.5 Vision Transformer 优化案例研究</h2>
+<h3 id="251-vit">2.5.1 ViT 模型特性分析</h3>
+<p>Vision Transformer 在自动驾驶感知中广泛应用，其计算特点包括：</p>
+<ul>
+<li><strong>计算密集</strong>：Self-attention 的 O(N²) 复杂度</li>
+<li><strong>内存密集</strong>：大量的中间激活值</li>
+<li><strong>规则结构</strong>：重复的 Transformer blocks</li>
+<li><strong>动态行为</strong>：可变的 patch 数量和序列长度</li>
+</ul>
+<p>典型的 ViT-B/16 模型参数：</p>
+<ul>
+<li>12 个 Transformer blocks</li>
+<li>768 维隐藏层</li>
+<li>12 个注意力头</li>
+<li>196 个 patches (224x224 图像)</li>
+</ul>
+<h3 id="252">2.5.2 编译优化策略</h3>
+<p><strong>策略 1：注意力机制优化</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">OptimizedViTAttention</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="o">=</span><span class="mi">12</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span> <span class="o">=</span> <span class="n">num_heads</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="p">(</span><span class="n">dim</span> <span class="o">//</span> <span class="n">num_heads</span><span class="p">)</span> <span class="o">**</span> <span class="o">-</span><span class="mf">0.5</span>
+
+        <span class="c1"># 合并 QKV 投影以提升效率</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">proj</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+
+    <span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">&quot;max-autotune&quot;</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">C</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+
+        <span class="c1"># 单次矩阵乘法生成 QKV</span>
+        <span class="n">qkv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">qkv</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">,</span> <span class="n">C</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_heads</span><span class="p">)</span>
+        <span class="n">qkv</span> <span class="o">=</span> <span class="n">qkv</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">qkv</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+
+        <span class="c1"># 使用 scaled_dot_product_attention (自动选择最优实现)</span>
+        <span class="n">attn_output</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">scaled_dot_product_attention</span><span class="p">(</span>
+            <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span>
+            <span class="n">dropout_p</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+            <span class="n">is_causal</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">scale</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">scale</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 重塑和投影</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">attn_output</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">C</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">proj</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">x</span>
+</code></pre></div>
+
+<p><strong>策略 2：Block 级别融合</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">FusedViTBlock</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">,</span> <span class="n">mlp_ratio</span><span class="o">=</span><span class="mf">4.0</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">attn</span> <span class="o">=</span> <span class="n">OptimizedViTAttention</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="n">num_heads</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sequential</span><span class="p">(</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">dim</span> <span class="o">*</span> <span class="n">mlp_ratio</span><span class="p">)),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">GELU</span><span class="p">(),</span>
+            <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">dim</span> <span class="o">*</span> <span class="n">mlp_ratio</span><span class="p">),</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">fullgraph</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="c1"># 残差连接的高效实现</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">attn</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm1</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">norm2</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">x</span>
+</code></pre></div>
+
+<h3 id="253">2.5.3 性能对比分析</h3>
+<p>在 NVIDIA A100 GPU 上的基准测试结果：</p>
+<p>| 配置 | 延迟 (ms) | 吞吐量 (images/s) | 显存 (GB) |</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th>延迟 (ms)</th>
+<th>吞吐量 (images/s)</th>
+<th>显存 (GB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原始 PyTorch</td>
+<td>12.5</td>
+<td>320</td>
+<td>4.2</td>
+</tr>
+<tr>
+<td>torch.compile(default)</td>
+<td>8.3</td>
+<td>482</td>
+<td>3.8</td>
+</tr>
+<tr>
+<td>torch.compile(max-autotune)</td>
+<td>6.2</td>
+<td>645</td>
+<td>3.5</td>
+</tr>
+<tr>
+<td>+ CUDA Graphs</td>
+<td>5.8</td>
+<td>689</td>
+<td>3.5</td>
+</tr>
+<tr>
+<td>+ FP16 混合精度</td>
+<td>3.9</td>
+<td>1025</td>
+<td>2.1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键优化点分析</strong>：</p>
+<ol>
+<li><strong>算子融合</strong>：将 LayerNorm + Linear 融合，减少 30% 内核调用</li>
+<li><strong>Flash Attention</strong>：自动使用 Flash Attention 实现，降低内存带宽需求</li>
+<li><strong>图级优化</strong>：消除冗余的形状变换和内存拷贝</li>
+<li><strong>内存重用</strong>：激活值内存池化，减少 20% 显存占用</li>
+</ol>
+<h3 id="254">2.5.4 自动驾驶场景的实际部署</h3>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">AutoDrivingViT</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;用于自动驾驶的优化 ViT 模型&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">img_size</span><span class="o">=</span><span class="mi">224</span><span class="p">,</span> <span class="n">patch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">num_classes</span><span class="o">=</span><span class="mi">10</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">patch_embed</span> <span class="o">=</span> <span class="n">PatchEmbed</span><span class="p">(</span><span class="n">img_size</span><span class="p">,</span> <span class="n">patch_size</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">([</span>
+            <span class="n">FusedViTBlock</span><span class="p">(</span><span class="mi">768</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">12</span><span class="p">)</span>
+        <span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">(</span><span class="mi">768</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">head</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">768</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="c1"># x: [B, 3, 224, 224] 相机图像</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">patch_embed</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>  <span class="c1"># [B, 196, 768]</span>
+
+        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocks</span><span class="p">:</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">block</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+        <span class="c1"># 用于目标检测：返回所有 patch 特征</span>
+        <span class="c1"># 用于分类：只返回 [CLS] token</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="k">else</span> <span class="n">x</span>
+
+<span class="c1"># 部署配置</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoDrivingViT</span><span class="p">()</span>
+
+<span class="c1"># 开发阶段：快速迭代</span>
+<span class="n">dev_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;default&quot;</span><span class="p">)</span>
+
+<span class="c1"># 生产部署：极致性能</span>
+<span class="n">prod_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;max-autotune&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;inductor&quot;</span><span class="p">,</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;triton.cudagraphs&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">&quot;triton.mm&quot;</span><span class="p">:</span> <span class="s2">&quot;triton&quot;</span><span class="p">,</span>  <span class="c1"># 使用 Triton 矩阵乘法</span>
+        <span class="s2">&quot;shape_padding&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>   <span class="c1"># 形状对齐优化</span>
+        <span class="s2">&quot;freezing&quot;</span><span class="p">:</span> <span class="kc">True</span>         <span class="c1"># 权重冻结</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1"># 边缘部署：内存优化</span>
+<span class="n">edge_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;reduce-overhead&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;inductor&quot;</span><span class="p">,</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;memory_planning&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">&quot;max_autotune_gemm&quot;</span><span class="p">:</span> <span class="kc">False</span>  <span class="c1"># 减少编译时间</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<h2 id="_2">本章小结</h2>
+<p>本章深入探讨了 torch.compile 的核心技术和优化策略。我们学习了：</p>
+<h3 id="_3">核心概念</h3>
+<ul>
+<li><strong>三层架构</strong>：TorchDynamo（图捕获）→ AOTAutograd（自动微分）→ Inductor（代码生成）</li>
+<li><strong>编译模式</strong>：default（平衡）、reduce-overhead（低开销）、max-autotune（极致性能）</li>
+<li><strong>后端选择</strong>：inductor、cudagraphs、onnxrt、ipex 各有适用场景</li>
+</ul>
+<h3 id="_4">关键技术</h3>
+<ul>
+<li><strong>Symbolic Shapes</strong>：通过符号变量处理动态形状，避免重编译</li>
+<li><strong>算子融合</strong>：垂直融合和水平融合减少内存访问</li>
+<li><strong>内存优化</strong>：池化、重用和布局优化降低显存占用</li>
+<li><strong>图优化</strong>：常量折叠、死代码消除等编译时优化</li>
+</ul>
+<h3 id="_5">重要公式</h3>
+<ul>
+<li>注意力复杂度：O(N²·d)，其中 N 是序列长度，d 是特征维度</li>
+<li>加速比计算：Speedup = T_baseline / T_compiled</li>
+<li>内存节省：Memory_saved = Σ(intermediate_tensors) - max(concurrent_tensors)</li>
+</ul>
+<h3 id="_6">实践要点</h3>
+<ol>
+<li>根据模型特点选择合适的编译模式和后端</li>
+<li>动态形状场景使用 dynamic=True 和形状专门化</li>
+<li>通过 fullgraph=True 最大化优化机会</li>
+<li>生产部署时使用 max-autotune 获得最佳性能</li>
+</ol>
+<h2 id="_7">练习题</h2>
+<h3 id="_8">基础题</h3>
+<p><strong>练习 2.1：编译模式选择</strong>
+一个自动驾驶系统的车道线检测模型，输入固定为 [1, 3, 640, 360]，需要在 10ms 内完成推理。请选择合适的编译配置并说明理由。</p>
+<details>
+<summary>提示 (Hint)</summary>
+<p>考虑：</p>
+<ul>
+<li>输入形状是否固定？</li>
+<li>延迟要求是否严格？</li>
+<li>是否需要极致优化？</li>
+</ul>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>推荐配置：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;reduce-overhead&quot;</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;cudagraphs&quot;</span><span class="p">,</span>
+    <span class="n">fullgraph</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<p>理由：</p>
+<ol>
+<li>输入形状固定，适合使用 CUDA Graphs</li>
+<li>严格的延迟要求，需要 reduce-overhead 模式</li>
+<li>fullgraph=True 因为没有动态行为</li>
+<li>cudagraphs 后端可以最小化 CPU 开销</li>
+</ol>
+</details>
+<p><strong>练习 2.2：符号形状理解</strong>
+给定卷积层 Conv2d(in_channels=3, out_channels=64, kernel_size=7, stride=2, padding=3)，输入形状为 [s0, 3, s1, s2]（符号变量），计算输出的符号形状。</p>
+<details>
+<summary>提示 (Hint)</summary>
+<p>卷积输出公式：
+out_size = (in_size + 2*padding - kernel_size) // stride + 1</p>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>输出形状：[s0, 64, (s1+6-7)//2+1, (s2+6-7)//2+1]
+简化后：[s0, 64, s1//2+1, s2//2+1]</p>
+<p>注意：这里使用符号运算，s1//2 表示符号整除。</p>
+</details>
+<p><strong>练习 2.3：算子融合识别</strong>
+识别以下代码中可以融合的操作：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">linear</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dropout</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sigmoid</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">x</span>
+</code></pre></div>
+
+<details>
+<summary>提示 (Hint)</summary>
+<p>寻找连续的 element-wise 操作。</p>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>可以融合为两个内核：</p>
+<ol>
+<li>Linear 层（矩阵乘法 + bias）</li>
+<li>ReLU + Dropout + Add + Sigmoid（全部是 element-wise 操作）</li>
+</ol>
+<p>融合后只需要两次内存访问，而不是五次。</p>
+</details>
+<h3 id="_9">挑战题</h3>
+<p><strong>练习 2.4：动态 NMS 优化</strong>
+非极大值抑制（NMS）是目标检测的关键后处理步骤，但其动态性导致编译困难。请设计一个编译友好的 NMS 实现策略。</p>
+<details>
+<summary>提示 (Hint)</summary>
+<p>考虑：</p>
+<ul>
+<li>固定最大框数量</li>
+<li>批处理 NMS</li>
+<li>分离静态和动态部分</li>
+</ul>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>策略：</p>
+<ol>
+<li><strong>固定容量</strong>：预分配固定大小的输出张量，使用 mask 标记有效框</li>
+<li><strong>批处理</strong>：将多个图像的 NMS 合并处理，提高并行度</li>
+<li><strong>两阶段处理</strong>：
+   - 阶段1（可编译）：分数排序、IoU 计算
+   - 阶段2（解释执行）：贪婪选择</li>
+</ol>
+<p>实现思路：</p>
+<ul>
+<li>使用 top-k 选择固定数量的候选框</li>
+<li>预计算所有 IoU 值（静态操作）</li>
+<li>使用 masked 操作代替动态索引</li>
+</ul>
+</details>
+<p><strong>练习 2.5：图断裂分析</strong>
+以下代码会导致几次图断裂？如何优化？</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span>
+<span class="k">def</span> <span class="nf">process</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">threshold</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">32</span><span class="p">:</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:</span><span class="mi">32</span><span class="p">]</span>
+
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">scores</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">threshold</span><span class="p">:</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">special_process</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x</span>
+</code></pre></div>
+
+<details>
+<summary>提示 (Hint)</summary>
+<p>分析每个控制流和数据依赖操作。</p>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>图断裂分析：</p>
+<ol>
+<li><code>x.shape[0] &gt; 32</code>：形状依赖的条件，可能导致断裂</li>
+<li><code>scores.max() &gt; threshold</code>：数据依赖的条件，必然断裂</li>
+</ol>
+<p>优化方案：</p>
+<ol>
+<li>使用 <code>torch.where</code> 替代 if 语句</li>
+<li>预先 padding 到固定大小</li>
+<li>使用 mask 而非动态切片</li>
+</ol>
+<p>优化后：</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">fullgraph</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">process_optimized</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">threshold</span><span class="p">):</span>
+    <span class="c1"># 使用 mask 处理动态批次</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mi">32</span>
+    <span class="n">x_padded</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">32</span><span class="o">-</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])))[:</span><span class="mi">32</span><span class="p">]</span>
+
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x_padded</span><span class="p">)</span>
+
+    <span class="c1"># 条件处理改为 torch.where</span>
+    <span class="n">condition</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">threshold</span>
+    <span class="n">x_special</span> <span class="o">=</span> <span class="n">special_process</span><span class="p">(</span><span class="n">x_padded</span><span class="p">)</span>
+    <span class="n">x_final</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">condition</span><span class="p">,</span> <span class="n">x_special</span><span class="p">,</span> <span class="n">x_padded</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">x_final</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+</code></pre></div>
+
+</details>
+<p><strong>练习 2.6：性能瓶颈诊断</strong>
+一个 ViT 模型编译后性能提升不明显（只有 1.2x），可能的原因和诊断方法是什么？</p>
+<details>
+<summary>提示 (Hint)</summary>
+<p>考虑：</p>
+<ul>
+<li>内存带宽 vs 计算瓶颈</li>
+<li>图断裂频率</li>
+<li>动态形状影响</li>
+</ul>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>可能原因：</p>
+<ol>
+<li><strong>频繁的图断裂</strong>：检查编译日志中的 graph breaks</li>
+<li><strong>内存带宽瓶颈</strong>：ViT 的 attention 是内存密集型</li>
+<li><strong>小批量推理</strong>：批量太小无法充分利用并行性</li>
+<li><strong>动态形状重编译</strong>：每个新形状触发重编译</li>
+</ol>
+<p>诊断方法：</p>
+<ol>
+<li>使用 <code>torch._dynamo.explain()</code> 分析图断裂</li>
+<li>使用 PyTorch Profiler 查看内核利用率</li>
+<li>监控重编译次数</li>
+<li>测试不同批量大小的性能</li>
+</ol>
+<p>解决方案：</p>
+<ul>
+<li>启用 CUDA Graphs（reduce-overhead 模式）</li>
+<li>使用 Flash Attention</li>
+<li>固定输入形状或使用 symbolic shapes</li>
+<li>增大批量大小</li>
+</ul>
+</details>
+<p><strong>练习 2.7：自定义编译策略</strong>
+为具身智能机器人设计一个编译策略，需要同时处理：视觉输入（可变分辨率）、点云数据（可变点数）、控制输出（固定维度）。</p>
+<details>
+<summary>提示 (Hint)</summary>
+<p>考虑模型的不同部分使用不同的编译策略。</p>
+</details>
+<details>
+<summary>参考答案</summary>
+<p>分模块编译策略：</p>
+<ol>
+<li><strong>视觉编码器</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">vision_encoder</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">vision_model</span><span class="p">,</span>
+    <span class="n">dynamic</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;spatial&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>  <span class="c1"># 动态空间维度</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;default&quot;</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>点云处理器</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">pointcloud_processor</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">pointcloud_model</span><span class="p">,</span>
+    <span class="n">dynamic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="c1"># 完全动态</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;inductor&quot;</span><span class="p">,</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;max_autotune&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>  <span class="c1"># 避免过长编译</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>融合与控制</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">control_head</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="n">control_model</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;reduce-overhead&quot;</span><span class="p">,</span>  <span class="c1"># 固定输出，追求低延迟</span>
+    <span class="n">fullgraph</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;cudagraphs&quot;</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>端到端封装</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">RobotModel</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">,</span> <span class="n">points</span><span class="p">):</span>
+        <span class="c1"># 分别编译的模块</span>
+        <span class="n">vis_feat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vision_encoder</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="n">pc_feat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pointcloud_processor</span><span class="p">(</span><span class="n">points</span><span class="p">)</span>
+
+        <span class="c1"># 特征融合（不编译，保持灵活性）</span>
+        <span class="n">fused</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fusion</span><span class="p">(</span><span class="n">vis_feat</span><span class="p">,</span> <span class="n">pc_feat</span><span class="p">)</span>
+
+        <span class="c1"># 控制输出（严格编译）</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">control_head</span><span class="p">(</span><span class="n">fused</span><span class="p">)</span>
+</code></pre></div>
+
+</details>
+<h2 id="gotchas">常见陷阱与错误 (Gotchas)</h2>
+<h3 id="1">1. 过度编译</h3>
+<p><strong>问题</strong>：对所有模型都使用 max-autotune
+<strong>后果</strong>：编译时间过长，开发效率低下
+<strong>解决</strong>：开发时用 default，生产才用 max-autotune</p>
+<h3 id="2">2. 忽视图断裂</h3>
+<p><strong>问题</strong>：不检查 graph breaks，假设 fullgraph=True 总是有效
+<strong>后果</strong>：性能提升不如预期
+<strong>解决</strong>：使用 <code>torch._dynamo.explain()</code> 诊断</p>
+<h3 id="3">3. 动态形状陷阱</h3>
+<p><strong>问题</strong>：每个批次大小都不同，导致持续重编译
+<strong>后果</strong>：比不编译还慢
+<strong>解决</strong>：使用 dynamic=True 或固定批次大小</p>
+<h3 id="4">4. 内存泄漏</h3>
+<p><strong>问题</strong>：编译缓存无限增长
+<strong>后果</strong>：OOM 错误
+<strong>解决</strong>：设置 <code>torch._dynamo.config.cache_size_limit</code></p>
+<h3 id="5">5. 不兼容操作</h3>
+<p><strong>问题</strong>：使用了不支持的 Python 特性或第三方库
+<strong>后果</strong>：编译失败或静默回退
+<strong>解决</strong>：查看支持的操作列表，必要时重写代码</p>
+<h3 id="6-cuda-graphs">6. CUDA Graphs 限制</h3>
+<p><strong>问题</strong>：动态形状 + reduce-overhead 模式
+<strong>后果</strong>：运行时错误
+<strong>解决</strong>：CUDA Graphs 只用于静态图</p>
+<h3 id="7">7. 调试困难</h3>
+<p><strong>问题</strong>：编译后的代码难以调试
+<strong>后果</strong>：bug 定位困难
+<strong>解决</strong>：使用 <code>TORCH_COMPILE_DEBUG=1</code> 环境变量</p>
+<h2 id="_10">最佳实践检查清单</h2>
+<h3 id="_11">设计阶段</h3>
+<ul>
+<li>[ ] 分析模型的静态/动态特性</li>
+<li>[ ] 识别性能瓶颈（计算 vs 内存）</li>
+<li>[ ] 确定延迟和吞吐量需求</li>
+<li>[ ] 评估开发和部署环境差异</li>
+</ul>
+<h3 id="_12">实现阶段</h3>
+<ul>
+<li>[ ] 选择合适的编译模式</li>
+<li>[ ] 配置正确的后端</li>
+<li>[ ] 处理动态形状（dynamic=True 或固定）</li>
+<li>[ ] 最小化 Python 与编译图的交互</li>
+<li>[ ] 避免不支持的操作</li>
+</ul>
+<h3 id="_13">优化阶段</h3>
+<ul>
+<li>[ ] 分析图断裂原因</li>
+<li>[ ] 测量编译时间 vs 运行时加速</li>
+<li>[ ] 监控内存使用</li>
+<li>[ ] 对比不同配置的性能</li>
+<li>[ ] 使用 Profiler 找出瓶颈</li>
+</ul>
+<h3 id="_14">部署阶段</h3>
+<ul>
+<li>[ ] 预热编译缓存</li>
+<li>[ ] 设置合理的缓存大小限制</li>
+<li>[ ] 准备回退方案</li>
+<li>[ ] 监控重编译频率</li>
+<li>[ ] 记录性能指标</li>
+</ul>
+<h3 id="_15">维护阶段</h3>
+<ul>
+<li>[ ] 跟踪 PyTorch 版本更新</li>
+<li>[ ] 定期重新评估编译策略</li>
+<li>[ ] 收集生产环境性能数据</li>
+<li>[ ] 优化常见输入模式</li>
+<li>[ ] 更新文档和最佳实践</li>
+</ul>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter1.html" class="nav-link prev">← 第一章：PyTorch 编译技术栈概览</a><a href="chapter3.html" class="nav-link next">第三章：TorchScript 与图模式编程 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

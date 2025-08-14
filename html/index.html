@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>PyTorch Compile/JIT 高级教程：自动驾驶与具身智能应用</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item active" >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">PyTorch Compile/JIT 高级教程：自动驾驶与具身智能应用</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第一章：PyTorch 编译技术栈概览</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第二章：torch.compile 深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第三章：TorchScript 与图模式编程</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第四章：图断裂与重编译策略</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第五章：自定义算子与内核优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第六章：模型量化与混合精度</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第七章：部署与运行时优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第八章：性能分析与调试</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第九章：高级主题与前沿技术</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第十章：综合项目实战</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="pytorch-compilejit">PyTorch Compile/JIT 高级教程：自动驾驶与具身智能应用</h1>
+<h2 id="_1">课程简介</h2>
+<p>本教程深入探讨 PyTorch 的编译和即时编译（JIT）技术，专为经验丰富的程序员和 AI 科学家设计。我们将通过自动驾驶和具身智能的实际场景，系统学习如何优化深度学习模型的推理性能，实现从研究到生产的无缝部署。</p>
+<h3 id="pytorch-compilejit_1">为什么需要 PyTorch Compile/JIT？</h3>
+<p>在自动驾驶和具身智能系统中，模型推理面临独特挑战：</p>
+<ul>
+<li><strong>实时性要求</strong>：感知-决策-控制循环必须在毫秒级完成</li>
+<li><strong>资源受限</strong>：边缘设备的计算和内存资源有限</li>
+<li><strong>动态性</strong>：输入尺寸变化、条件分支等动态行为</li>
+<li><strong>可靠性</strong>：生产环境需要确定性的执行和可预测的延迟</li>
+</ul>
+<p>PyTorch 的编译技术栈提供了解决这些挑战的强大工具。</p>
+<h3 id="_2">学习目标</h3>
+<p>完成本教程后，您将能够：</p>
+<ol>
+<li>掌握 torch.compile 的核心原理和优化策略</li>
+<li>熟练使用 TorchScript 进行模型序列化和部署</li>
+<li>处理动态形状、图断裂等复杂场景</li>
+<li>实现自定义算子和内核融合</li>
+<li>优化自动驾驶感知模型的推理性能</li>
+<li>部署具身智能系统的实时控制网络</li>
+</ol>
+<h3 id="_3">课程结构</h3>
+<p>本教程采用理论与实践相结合的方式，每章包含：</p>
+<ul>
+<li>核心概念讲解</li>
+<li>实际案例分析</li>
+<li>丰富的练习题（包含提示和参考答案）</li>
+<li>常见陷阱与调试技巧</li>
+<li>最佳实践清单</li>
+</ul>
+<hr />
+<h2 id="_4">章节目录</h2>
+<h3 id="pytorch"><a href="chapter1.html">第一章：PyTorch 编译技术栈概览</a></h3>
+<ul>
+<li>PyTorch 2.0 编译器架构</li>
+<li>torch.compile vs TorchScript vs TorchDynamo</li>
+<li>性能基准测试与分析工具</li>
+<li>自动驾驶场景下的编译策略选择</li>
+</ul>
+<h3 id="torchcompile"><a href="chapter2.html">第二章：torch.compile 深度解析</a></h3>
+<ul>
+<li>编译模式与后端选择（inductor, cudagraphs, onnxrt）</li>
+<li>动态形状处理与 symbolic shapes</li>
+<li>图优化技术：算子融合、内存规划</li>
+<li>视觉 Transformer 模型的编译优化</li>
+</ul>
+<h3 id="torchscript"><a href="chapter3.html">第三章：TorchScript 与图模式编程</a></h3>
+<ul>
+<li>torch.jit.script vs torch.jit.trace</li>
+<li>控制流与动态行为处理</li>
+<li>自定义 TorchScript 算子</li>
+<li>多模态融合网络的脚本化</li>
+</ul>
+<h3 id="_5"><a href="chapter4.html">第四章：图断裂与重编译策略</a></h3>
+<ul>
+<li>理解 graph breaks 的成因</li>
+<li>动态控制流的优化技巧</li>
+<li>部分图编译与混合执行</li>
+<li>决策规划网络的编译挑战</li>
+</ul>
+<h3 id="_6"><a href="chapter5.html">第五章：自定义算子与内核优化</a></h3>
+<ul>
+<li>编写高效的 CUDA 内核</li>
+<li>Triton 语言与自动调优</li>
+<li>算子注册与分发机制</li>
+<li>点云处理算子的优化实践</li>
+</ul>
+<h3 id="_7"><a href="chapter6.html">第六章：模型量化与混合精度</a></h3>
+<ul>
+<li>INT8 量化与 QAT 训练</li>
+<li>FP16/BF16 混合精度策略</li>
+<li>量化感知的图优化</li>
+<li>边缘设备上的轻量化部署</li>
+</ul>
+<h3 id="_8"><a href="chapter7.html">第七章：部署与运行时优化</a></h3>
+<ul>
+<li>ONNX 导出与 TensorRT 集成</li>
+<li>移动端部署（PyTorch Mobile）</li>
+<li>服务化部署（TorchServe）</li>
+<li>实时系统的延迟优化</li>
+</ul>
+<h3 id="_9"><a href="chapter8.html">第八章：性能分析与调试</a></h3>
+<ul>
+<li>PyTorch Profiler 高级用法</li>
+<li>编译图可视化与分析</li>
+<li>内存泄漏与显存优化</li>
+<li>生产环境的监控与诊断</li>
+</ul>
+<h3 id="_10"><a href="chapter9.html">第九章：高级主题与前沿技术</a></h3>
+<ul>
+<li>分布式推理与模型并行</li>
+<li>动态批处理与序列并行</li>
+<li>硬件加速器适配（NPU, TPU）</li>
+<li>编译器技术的未来发展</li>
+</ul>
+<h3 id="_11"><a href="chapter10.html">第十章：综合项目实战</a></h3>
+<ul>
+<li>端到端自动驾驶感知系统优化</li>
+<li>具身智能机器人的实时控制</li>
+<li>多模态大模型的部署优化</li>
+<li>性能调优最佳实践总结</li>
+</ul>
+<hr />
+<h2 id="_12">先修要求</h2>
+<ul>
+<li>熟练掌握 PyTorch 基础</li>
+<li>了解深度学习模型架构</li>
+<li>有 C++/CUDA 编程经验更佳</li>
+<li>熟悉 Linux 系统和性能分析工具</li>
+</ul>
+<h2 id="_13">学习资源</h2>
+<ul>
+<li><a href="https://pytorch.org/docs/stable/index.html">PyTorch 官方文档</a></li>
+<li><a href="https://pytorch.org/docs/stable/torch.compiler.html">PyTorch 2.0 编译器设计文档</a></li>
+<li><a href="https://pytorch.org/docs/stable/jit_language_reference.html">TorchScript 语言参考</a></li>
+<li>配套代码仓库：[待添加]</li>
+</ul>
+<h2 id="_14">如何使用本教程</h2>
+<ol>
+<li><strong>循序渐进</strong>：建议按章节顺序学习，每章内容都建立在前面的基础上</li>
+<li><strong>动手实践</strong>：每章的练习题都经过精心设计，务必亲自完成</li>
+<li><strong>深入源码</strong>：鼓励阅读 PyTorch 源码，理解底层实现</li>
+<li><strong>交流讨论</strong>：遇到问题时查阅"常见陷阱"部分，或在社区讨论</li>
+</ol>
+<h2 id="_15">更新日志</h2>
+<ul>
+<li>2025.01: 初始版本发布</li>
+<li>章节内容持续更新中...</li>
+</ul>
+<hr />
+<p><em>本教程持续更新，欢迎反馈和贡献。</em></p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter1.html" class="nav-link next">第一章：PyTorch 编译技术栈概览 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>
