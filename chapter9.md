@@ -48,95 +48,242 @@
 
 ### 9.1.1 模型并行的编译优化
 
-在自动驾驶的多模态大模型和具身智能的决策网络中，模型参数量往往超过单个 GPU 的内存容量。模型并行成为必然选择，但如何在编译阶段优化分布式执行图是一个关键挑战。
+在自动驾驶的多模态大模型和具身智能的决策网络中，模型参数量往往超过单个 GPU 的内存容量。以 Tesla FSD 的视觉 Transformer 为例，其参数量可达数十亿，单卡 A100 的 80GB 显存难以容纳完整模型及其激活值。模型并行成为必然选择，但如何在编译阶段优化分布式执行图是一个关键挑战。
+
+模型并行的核心思想是将神经网络的不同部分分配到不同的计算设备上。与数据并行不同，模型并行不是复制整个模型，而是将模型的参数和计算进行切分。这种方式特别适合参数量巨大但批次较小的推理场景，正如自动驾驶系统中的实时感知任务。
 
 **张量模型并行（Tensor Model Parallelism）**
 
-张量并行将单个算子的计算分布到多个设备上。对于矩阵乘法 Y = XW，我们可以按列切分权重矩阵：
+张量并行是一种细粒度的并行方式，它将单个算子的计算分布到多个设备上。这种方法的关键在于找到算子内部的可并行维度，并设计高效的通信模式。
 
-```
-设备 0: W_0 = W[:, :k/2]  →  Y_0 = XW_0
-设备 1: W_1 = W[:, k/2:]  →  Y_1 = XW_1
-最终结果: Y = concat([Y_0, Y_1], dim=1)
-```
+对于最常见的线性层 Y = XW + b，我们有两种主要的切分策略：
 
-编译器需要自动识别可并行化的维度并插入必要的通信原语：
+1. **列并行（Column Parallel）**：按输出维度切分
+   ```
+   设备 0: W_0 = W[:, :k/2]  →  Y_0 = XW_0
+   设备 1: W_1 = W[:, k/2:]  →  Y_1 = XW_1
+   最终结果: Y = concat([Y_0, Y_1], dim=1)
+   ```
+   
+   这种切分方式的优势在于前向传播不需要通信，每个设备独立计算自己的输出部分。但在反向传播时需要 AllReduce 来同步梯度。
+
+2. **行并行（Row Parallel）**：按输入维度切分
+   ```
+   设备 0: W_0 = W[:d/2, :]  →  需要 X[:, :d/2]
+   设备 1: W_1 = W[d/2:, :]  →  需要 X[:, d/2:]
+   最终结果: Y = Y_0 + Y_1 (需要 AllReduce)
+   ```
+   
+   行并行需要在前向传播时进行 AllReduce，但反向传播时各设备可以独立计算梯度。
+
+编译器在选择并行策略时需要考虑多个因素：通信带宽、计算密度、内存占用等。现代编译器通过成本模型自动选择最优策略：
 
 ```python
 # 编译时的图转换示例
 @torch.compile(options={"tensor_parallel": 2})
 def parallel_linear(x, weight):
-    # 编译器自动转换为：
-    # 1. 切分 weight
-    # 2. 本地计算
-    # 3. AllGather 通信
+    # 编译器自动分析并选择最优切分策略
+    # 考虑因素：
+    # 1. 通信/计算比
+    # 2. 内存带宽利用率
+    # 3. 设备间通信拓扑
     return F.linear(x, weight)
+```
+
+对于注意力机制，张量并行更加复杂。自注意力的计算涉及 Q、K、V 三个投影和最终的输出投影，编译器需要协调这些操作的并行策略：
+
+```
+注意力头并行切分：
+设备 0: 处理前 H/2 个注意力头
+设备 1: 处理后 H/2 个注意力头
+
+Q_0 = X @ W_q_0  (heads 0 to H/2-1)
+K_0 = X @ W_k_0
+V_0 = X @ W_v_0
+Attn_0 = softmax(Q_0 @ K_0.T) @ V_0
+
+最终需要 AllGather 来合并所有头的输出
 ```
 
 **流水线并行（Pipeline Parallelism）**
 
-流水线并行将模型按层切分到不同设备，形成计算流水线。编译器需要解决的核心问题包括：
+流水线并行将模型按层切分到不同设备，形成计算流水线。这种方法特别适合深度网络，如自动驾驶中的多层感知网络。编译器需要解决的核心问题包括：
 
 1. **自动阶段划分**：基于计算量和内存占用平衡各阶段
+   
+   理想的划分应该使每个阶段的计算时间大致相等，同时考虑内存约束。编译器通过分析每层的 FLOPs 和参数量来决定划分点：
+   
+   ```
+   阶段划分算法：
+   total_flops = sum(layer_flops)
+   target_flops_per_stage = total_flops / num_devices
+   
+   current_stage_flops = 0
+   for layer in model.layers:
+       current_stage_flops += layer.flops
+       if current_stage_flops >= target_flops_per_stage:
+           # 在此处划分阶段
+           create_stage_boundary()
+           current_stage_flops = 0
+   ```
+
 2. **微批调度**：优化 1F1B（一次前向一次反向）调度策略
+   
+   微批处理将一个批次分成多个小批次，通过流水线并行处理。1F1B 调度策略在稳定状态下保持一个前向传播立即跟随一个反向传播，最小化激活值的生命周期：
+   
+   ```
+   阶段 0 (GPU0): Layers[0:4]   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                                 ↓
+   阶段 1 (GPU1): Layers[4:8]   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                                 ↓
+   阶段 2 (GPU2): Layers[8:12]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   
+   微批调度时序图：
+   GPU0: F0 F1 F2 F3 B3 B2 B1 B0
+   GPU1:    F0 F1 F2 F3 B3 B2 B1 B0
+   GPU2:       F0 F1 F2 F3 B3 B2 B1 B0
+   
+   其中 F 表示前向，B 表示反向，数字表示微批次编号
+   ```
+   
+   这种调度方式的优势在于减少了"气泡"（idle time），提高了设备利用率。编译器需要计算最优的微批次数量：
+   
+   ```
+   最优微批次数 = min(
+       内存允许的最大值,
+       4 * 流水线阶段数  # 经验值
+   )
+   ```
+
 3. **激活重计算**：在内存和计算之间权衡
-
-```
-阶段 0 (GPU0): Layers[0:4]   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-                              ↓
-阶段 1 (GPU1): Layers[4:8]   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-                              ↓
-阶段 2 (GPU2): Layers[8:12]  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-微批调度时序图：
-GPU0: F0 F1 F2 F3 B3 B2 B1 B0
-GPU1:    F0 F1 F2 F3 B3 B2 B1 B0
-GPU2:       F0 F1 F2 F3 B3 B2 B1 B0
-```
+   
+   流水线并行中，每个阶段需要保存激活值直到反向传播。对于深度网络，这会消耗大量内存。选择性激活重计算可以减少内存占用：
+   
+   ```python
+   class PipelineStage(nn.Module):
+       def forward(self, x):
+           # 编译器自动插入检查点
+           if self.training and self.use_checkpoint:
+               # 只保存输入，中间激活值在反向时重算
+               return checkpoint(self.layers, x)
+           else:
+               return self.layers(x)
+   ```
 
 ### 9.1.2 编译时的通信优化
 
-分布式推理的性能瓶颈往往在于设备间通信。编译器可以通过以下策略优化：
+分布式推理的性能瓶颈往往在于设备间通信。在自动驾驶场景中，多个摄像头的数据需要在不同 GPU 间同步和融合，通信延迟直接影响系统的实时性。现代编译器通过多种策略来优化通信开销。
 
 **通信与计算重叠**
+
+编译器的核心优化思想是将通信操作与计算操作并行执行，隐藏通信延迟。这需要仔细分析数据依赖关系，找出可以提前启动的通信操作：
 
 ```python
 # 编译器生成的优化代码模式
 def optimized_forward(x, layer1, layer2):
+    # 分析数据流，识别可以异步的通信
     # 异步启动通信
     handle = dist.all_reduce(x, async_op=True)
     
-    # 在通信进行时执行本地计算
+    # 在通信进行时执行与通信结果无关的本地计算
     local_out = layer1(x)
     
-    # 等待通信完成
+    # 在真正需要通信结果前等待
     handle.wait()
     
-    # 继续后续计算
-    return layer2(local_out)
+    # 使用通信结果继续计算
+    return layer2(local_out + x)  # x 已经完成 all_reduce
+```
+
+更复杂的场景下，编译器会构建通信-计算依赖图，通过拓扑排序找出最优的执行顺序：
+
+```
+依赖图分析：
+节点 A (计算) ─→ 节点 B (通信) ─→ 节点 D (计算)
+     ↓                              ↑
+节点 C (计算) ─────────────────────┘
+
+优化后的执行顺序：
+1. 启动 B (异步通信)
+2. 执行 A
+3. 执行 C  
+4. 等待 B 完成
+5. 执行 D
 ```
 
 **通信融合与批处理**
 
-编译器识别多个小规模通信操作并将其合并：
+小消息的通信开销主要来自于延迟而非带宽。编译器通过识别和合并多个小规模通信操作来摊销延迟开销：
 
 ```
-优化前：
-  AllReduce(tensor1, size=1MB)
-  AllReduce(tensor2, size=1MB)  
-  AllReduce(tensor3, size=1MB)
+优化前（3次通信，3倍延迟）：
+  AllReduce(tensor1, size=1MB)  # 延迟 100us
+  AllReduce(tensor2, size=1MB)  # 延迟 100us
+  AllReduce(tensor3, size=1MB)  # 延迟 100us
+  总时间 = 300us + 传输时间
 
-优化后：
+优化后（1次通信，1倍延迟）：
   combined = concat([tensor1, tensor2, tensor3])
-  AllReduce(combined, size=3MB)
+  AllReduce(combined, size=3MB)  # 延迟 100us
   tensor1, tensor2, tensor3 = split(combined)
+  总时间 = 100us + 传输时间
+```
+
+编译器还会考虑通信拓扑来优化通信模式。例如，在 NVLink 连接的 GPU 间使用 Ring AllReduce，在 InfiniBand 网络上使用 Tree AllReduce：
+
+```python
+class CommunicationOptimizer:
+    def optimize_allreduce(self, tensors, topology):
+        if topology == "nvlink" and len(tensors) <= 8:
+            # NVLink 适合 Ring AllReduce
+            return self.ring_allreduce(tensors)
+        elif topology == "infiniband":
+            # InfiniBand 适合 Tree AllReduce
+            return self.tree_allreduce(tensors)
+        else:
+            # 默认使用 NCCL 的自动选择
+            return self.nccl_allreduce(tensors)
+```
+
+**梯度累积与延迟通信**
+
+在推理场景中虽然没有梯度，但在在线学习或少样本适应的场景下，编译器仍需要优化梯度通信：
+
+```python
+# 编译器生成的梯度累积代码
+def gradient_accumulation_step(model, data_batch, accumulation_steps=4):
+    accumulated_grads = {}
+    
+    for step in range(accumulation_steps):
+        # 前向和反向传播
+        loss = model(data_batch[step])
+        loss.backward()
+        
+        # 累积梯度而不立即通信
+        for name, param in model.named_parameters():
+            if name not in accumulated_grads:
+                accumulated_grads[name] = param.grad.clone()
+            else:
+                accumulated_grads[name] += param.grad
+    
+    # 批量通信所有梯度
+    handles = []
+    for name, grad in accumulated_grads.items():
+        handle = dist.all_reduce(grad, async_op=True)
+        handles.append(handle)
+    
+    # 等待所有通信完成
+    for handle in handles:
+        handle.wait()
 ```
 
 ### 9.1.3 分布式推理的内存优化
 
-**激活检查点（Activation Checkpointing）**
+在分布式环境下，内存优化变得更加复杂。每个设备不仅要管理自己的参数和激活值，还要考虑通信缓冲区和同步开销。
 
-在分布式环境下，激活检查点的策略需要考虑通信开销：
+**激活检查点（Activation Checkpointing）的分布式策略**
+
+激活检查点技术通过丢弃中间激活值并在反向传播时重新计算来节省内存。在分布式环境下，检查点的设置需要考虑通信边界：
 
 ```python
 @torch.compile(options={
@@ -144,27 +291,105 @@ def optimized_forward(x, layer1, layer2):
     "activation_checkpoint": "selective"
 })
 def distributed_model(x):
-    # 编译器自动选择检查点位置
-    # 优先在通信边界设置检查点
+    # 策略1：在通信密集点设置检查点
+    # 减少需要保存的分布式激活值
     x = checkpoint(layer1, x)  # 通信前检查点
-    x = all_reduce(x)
-    x = layer2(x)  # 不设置检查点
+    x = all_reduce(x)          # 通信操作
+    x = layer2(x)              # 不设置检查点，避免重复通信
+    
+    # 策略2：在内存峰值点设置检查点
+    if x.numel() > memory_threshold:
+        x = checkpoint(heavy_layer, x)
+    
     return x
+```
+
+编译器通过分析激活值的生命周期和通信模式，自动确定最优的检查点位置：
+
+```
+激活值生命周期分析：
+Layer1 output: [创建 t=0] ──────→ [使用 t=10] → [释放]
+Layer2 output: [创建 t=2] ──────────────→ [使用 t=15] → [释放]
+Layer3 output: [创建 t=5] ───→ [使用 t=8] → [释放]
+
+内存峰值出现在 t=5-8，应在 Layer2 后设置检查点
 ```
 
 **零冗余优化器（ZeRO）集成**
 
-编译器需要感知 ZeRO 的内存分片策略：
+ZeRO 技术通过将模型状态（参数、梯度、优化器状态）分片到多个设备来减少每个设备的内存占用。编译器需要生成相应的通信和计算代码：
 
 ```
 ZeRO-1: 优化器状态分片
-ZeRO-2: 优化器状态 + 梯度分片  
-ZeRO-3: 优化器状态 + 梯度 + 参数分片
+  - 每个 rank 只保存 1/N 的优化器状态
+  - 内存节省: (optimizer_states) * (N-1)/N
 
-编译时内存规划：
-- 参数获取：按需从其他 rank 拉取
-- 梯度规约：分片规约而非全规约
-- 参数更新：本地更新后广播
+ZeRO-2: 优化器状态 + 梯度分片  
+  - 每个 rank 只保存 1/N 的梯度
+  - 梯度在 AllReduce 后立即分片
+  - 内存节省: (optimizer_states + gradients) * (N-1)/N
+
+ZeRO-3: 优化器状态 + 梯度 + 参数分片
+  - 每个 rank 只保存 1/N 的模型参数
+  - 前向/反向时按需获取参数
+  - 内存节省: (params + gradients + optimizer_states) * (N-1)/N
+```
+
+编译器生成的 ZeRO-3 执行流程：
+
+```python
+class ZeRO3Executor:
+    def forward(self, layer_id, input):
+        # 1. 收集该层参数（如果不在本地）
+        params = self.gather_parameters(layer_id)
+        
+        # 2. 执行前向计算
+        output = functional_forward(input, params)
+        
+        # 3. 立即释放非本地参数
+        if not self.owns_parameters(layer_id):
+            del params  # 释放内存
+        
+        return output
+    
+    def backward(self, layer_id, grad_output):
+        # 1. 重新收集参数
+        params = self.gather_parameters(layer_id)
+        
+        # 2. 计算梯度
+        grad_input, grad_params = functional_backward(
+            grad_output, params
+        )
+        
+        # 3. 规约并分片梯度
+        self.reduce_scatter_gradients(grad_params)
+        
+        return grad_input
+```
+
+**内存池与预分配策略**
+
+分布式环境下的内存碎片化问题更加严重。编译器通过内存池管理来优化：
+
+```python
+class DistributedMemoryPool:
+    def __init__(self, device_id, pool_size):
+        # 预分配大块连续内存
+        self.pool = torch.cuda.memory_pool(device_id)
+        self.pool.set_size(pool_size)
+        
+        # 为不同用途划分内存区域
+        self.regions = {
+            'parameters': (0, pool_size * 0.4),
+            'activations': (pool_size * 0.4, pool_size * 0.7),
+            'comm_buffer': (pool_size * 0.7, pool_size * 0.9),
+            'workspace': (pool_size * 0.9, pool_size)
+        }
+    
+    def allocate(self, size, purpose='activations'):
+        # 从对应区域分配内存
+        region_start, region_end = self.regions[purpose]
+        return self.pool.allocate(size, region_start)
 ```
 
 ---
